@@ -51,6 +51,9 @@ Route::get('/public/finalists', [PublicFinalistController::class, 'index']);
 Route::get('/public/participant-resources', [ParticipantResourceController::class, 'showPublic']);
 Route::get('/public/competition-edition', [CompetitionEditionController::class, 'current']);
 
+Route::get('/participant-documents/{document}/file', [ParticipantDocumentController::class, 'download'])
+    ->whereNumber('document')->middleware('jwt.auth');
+
 /**
  * Endpoint khusus peserta terautentikasi.
  * Mengelola biodata dan dokumen pendaftaran peserta.

@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Uploaded administrative documents must only be served by the authenticated API.
+    RewriteRule ^storage/participant-documents(?:/|$) - [F,L,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

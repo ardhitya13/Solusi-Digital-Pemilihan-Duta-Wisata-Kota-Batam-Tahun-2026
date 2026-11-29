@@ -185,7 +185,7 @@ export default function ParticipantDashboardPage() {
         participant.birthPlace,
         participant.birthDate,
         participant.heightCm ? String(participant.heightCm) : "",
-        participant.education,
+        participant.education === "-" ? "" : participant.education,
         participant.instagram,
         participant.phone,
         participant.email,

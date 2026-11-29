@@ -23,7 +23,7 @@ class PublicFinalistController extends Controller
 
         foreach ([$publicationPhoto, $identityPhoto, $profile?->photo] as $candidate) {
             $value = trim((string) $candidate);
-            if ($value === '') {
+            if ($value === '' || str_contains($value, '/participant-documents/')) {
                 continue;
             }
 
@@ -34,22 +34,6 @@ class PublicFinalistController extends Controller
             return $value;
         }
 
-        $document = $user->participantDocuments->firstWhere('document_key', 'closeUpPhoto')
-            ?? $user->participantDocuments->firstWhere('document_key', 'fullBodyPhoto');
-
-        if (! $document) {
-            return null;
-        }
-
-        $url = trim((string) $document->url);
-        if ($url !== '') {
-            return $url;
-        }
-
-        $path = trim((string) $document->path);
-        if ($path !== '') {
-            return '/storage/'.ltrim($path, '/');
-        }
 
         return null;
     }
@@ -74,7 +58,8 @@ class PublicFinalistController extends Controller
             ->with([
                 'participantProfile:id,user_id,participant_number,audition_number,participant_code,gender,selection_status,eliminated_in_audition',
                 'participantProfile.identity:participant_profile_id,photo,instagram',
-                'participantProfile.background:participant_profile_id,education_category,education_institution,education_degree,education_major',
+                'participantProfile.background:participant_profile_id,education_category,education_institution,education_degree,education_major,hobbies,skills,languages',
+                'participantProfile.statement:participant_profile_id,experience,achievement',
                 'participantDocuments' => fn ($query) => $query->where('edition_id', $edition->id),
                 'participantRegistrations' => fn ($query) => $query->where('edition_id', $edition->id),
             ])
@@ -89,7 +74,7 @@ class PublicFinalistController extends Controller
 
         $publicationSetting = PublicVoteSetting::query()->where('edition_id', $edition->id)->first();
 
-        $data = $participants->map(function (User $user) use ($settingsByParticipant): array {
+        $data = $participants->map(function (User $user) use ($settingsByParticipant, $publicationSetting): array {
             $profile = $user->participantProfile;
             $registration = $user->participantRegistrations->first();
             $setting = $settingsByParticipant->get($user->id);
@@ -110,6 +95,14 @@ class PublicFinalistController extends Controller
                 'education_institution' => $background?->education_institution ?? $profile?->education_institution,
                 'education_degree' => $background?->education_degree ?? $profile?->education_degree,
                 'education_major' => $background?->education_major ?? $profile?->education_major,
+                // Hanya bidang profil publik yang disertakan, mengikuti publikasi finalis.
+                'public_profile' => ($publicationSetting?->vote_top_published && ($setting?->is_enabled ?? true)) ? [
+                    'hobbies' => $background?->hobbies,
+                    'skills' => $background?->skills,
+                    'languages' => $background?->languages,
+                    'experience' => $profile?->statement?->experience,
+                    'achievement' => $profile?->statement?->achievement,
+                ] : null,
                 'selection_status' => $registration?->selection_status,
                 'vote_instagram_profile_url' => $setting?->instagram_profile_url,
                 'vote_instagram_post_url' => $setting?->instagram_post_url,

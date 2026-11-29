@@ -1,5 +1,7 @@
 "use client";
 
+import { ProtectedDocumentLink } from "../../../../components/ProtectedDocument";
+
 /**
  * Admin module file.
  * Handles admin page/component logic for the Duta Wisata management area.
@@ -1543,7 +1545,7 @@ export default function AdminParticipantsPage() {
                           );
                         })()}
                         {document.url ? (
-                          <a
+                          <ProtectedDocumentLink
                             href={document.url}
                             target="_blank"
                             rel="noreferrer"
@@ -1552,7 +1554,7 @@ export default function AdminParticipantsPage() {
                           >
                             <ExternalLink size={11} />
                             Lihat dokumen
-                          </a>
+                          </ProtectedDocumentLink>
                         ) : null}
                         {document.original_name || document.originalName ? (
                           <p className="text-xs mt-1" style={{ color: "#888", fontFamily: "var(--font-poppins)" }}>

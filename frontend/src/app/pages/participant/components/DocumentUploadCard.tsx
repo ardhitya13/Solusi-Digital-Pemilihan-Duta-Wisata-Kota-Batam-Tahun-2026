@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import NextImage from "next/image";
+import { ProtectedDocumentImage } from "../../../../components/ProtectedDocument";
 import { AlertCircle, CheckCircle, FileText, Image as ImageIcon, Upload } from "lucide-react";
 import type { DocumentItem, UploadFileInfo } from "./documentUploadConfig";
 
@@ -184,12 +184,11 @@ export default function DocumentUploadCard({
           {done && uploaded ? (
             <div className="mt-3 flex items-center gap-3">
               {uploaded.preview ? (
-                <NextImage
+                <ProtectedDocumentImage
                   src={uploaded.preview}
                   alt="Preview dokumen"
                   width={40}
                   height={40}
-                  unoptimized
                   className="w-10 h-10 rounded-lg object-cover"
                 />
               ) : null}

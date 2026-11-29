@@ -8,6 +8,7 @@
 
 import React, { useMemo, useState } from "react";
 import Image from "next/image";
+import { ProtectedDocumentLink, ProtectedDocumentImage, ProtectedDocumentFrame } from "../../../../components/ProtectedDocument";
 import { CheckCircle, XCircle, Clock, FileText, Eye, AlertTriangle, MessageSquareMore, ExternalLink, Download } from "lucide-react";
 import GoldCard from "../../../../components/dashboard/GoldCard";
 import { GoldButton } from "../../../../components/ui/GoldButton";
@@ -995,7 +996,7 @@ export default function AdminVerificationPage() {
                                       <Eye size={11} className="inline mr-1" />
                                       Lihat
                                     </button>
-                                    <a
+                                    <ProtectedDocumentLink
                                       href={documentMeta.href}
                                       target="_blank"
                                       rel="noopener noreferrer"
@@ -1009,10 +1010,10 @@ export default function AdminVerificationPage() {
                                     >
                                       <ExternalLink size={11} className="mr-1" />
                                       Tab Baru
-                                    </a>
-                                    <a
+                                    </ProtectedDocumentLink>
+                                    <ProtectedDocumentLink
                                       href={documentMeta.href}
-                                      download
+                                      download={documentMeta.fileName || "dokumen"}
                                       className="px-2 py-1 rounded-lg text-[10px] inline-flex items-center"
                                       style={{
                                         background: "rgba(34,197,94,0.12)",
@@ -1023,7 +1024,7 @@ export default function AdminVerificationPage() {
                                     >
                                       <Download size={11} className="mr-1" />
                                       Download
-                                    </a>
+                                    </ProtectedDocumentLink>
                                   </div>
                                 ) : null}
                                 <div className="flex gap-2">
@@ -1237,10 +1238,9 @@ export default function AdminVerificationPage() {
             </div>
             <div className="p-3" style={{ maxHeight: "75vh", overflow: "auto" }}>
               {previewState.previewType === "image" && previewState.href ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={previewState.href} alt={previewState.title} className="w-full h-auto rounded-xl" />
+                <ProtectedDocumentImage src={previewState.href} alt={previewState.title} className="w-full h-auto rounded-xl" />
               ) : previewState.previewType === "pdf" && previewState.href ? (
-                <iframe
+                <ProtectedDocumentFrame
                   src={previewState.href}
                   title={previewState.title}
                   className="w-full rounded-xl"
@@ -1254,7 +1254,7 @@ export default function AdminVerificationPage() {
                       : "File preview tidak tersedia."}
                   </p>
                   {previewState.href ? (
-                    <a
+                    <ProtectedDocumentLink
                       href={previewState.href}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -1268,7 +1268,7 @@ export default function AdminVerificationPage() {
                     >
                       <ExternalLink size={14} className="mr-2" />
                       Buka Dokumen
-                    </a>
+                    </ProtectedDocumentLink>
                   ) : null}
                 </div>
               )}

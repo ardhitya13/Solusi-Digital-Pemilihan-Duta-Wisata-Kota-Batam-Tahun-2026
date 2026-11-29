@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Image from "next/image";
-import { CheckCircle2, Heart, Instagram, Radio, Crown } from "lucide-react";
+import { CheckCircle2, Heart, Instagram, Radio, Crown, UserRound } from "lucide-react";
+import ParticipantProfileModal from "./ParticipantProfileModal";
 import { useApp } from "../../../context/AppContext";
 import { GoldButton } from "../../../components/ui/GoldButton";
 import { resolveApiAssetUrl } from "../../../lib/api";
@@ -107,6 +108,10 @@ function formatWibCompact(value: string | null) {
  */
 export default function VoteSection() {
   const { voteCandidateList, voteTopPublished } = useApp();
+  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
+  const selectedCandidate = voteTopPublished
+    ? voteCandidateList.find((item) => item.id === selectedProfileId && item.enabled && item.publicProfile)
+    : undefined;
   const finalists = useMemo(
     () => interleaveByCode(voteCandidateList.filter((item) => item.enabled)),
     [voteCandidateList]
@@ -397,6 +402,17 @@ export default function VoteSection() {
                     </div>
 
                     <div className="grid gap-2">
+                      {candidate.publicProfile && (
+                        <GoldButton
+                          variant="outline"
+                          size="sm"
+                          fullWidth
+                          onClick={() => setSelectedProfileId(candidate.id)}
+                        >
+                          <UserRound size={14} />
+                          Lihat Profil
+                        </GoldButton>
+                      )}
                       <GoldButton
                         variant="primary"
                         size="sm"
@@ -429,6 +445,13 @@ export default function VoteSection() {
           </div>
         )}
       </div>
+      {selectedCandidate && (
+        <ParticipantProfileModal
+          candidate={selectedCandidate}
+          photo={resolveDisplayPhoto(selectedCandidate.photo)}
+          onClose={() => setSelectedProfileId(null)}
+        />
+      )}
     </section>
   );
 }

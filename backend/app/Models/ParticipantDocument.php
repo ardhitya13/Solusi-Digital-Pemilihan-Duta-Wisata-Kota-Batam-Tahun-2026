@@ -11,6 +11,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ParticipantDocument extends Model
 {
+    public function getUrlAttribute($value): string
+    {
+        return '/api/participant-documents/'.$this->id.'/file';
+    }
+
+    public function hasSafePath(): bool
+    {
+        return is_string($this->path)
+            && preg_match('#^participant-documents/[0-9]+/[a-zA-Z0-9_.-]+$#D', $this->path) === 1
+            && ! str_contains($this->path, '..');
+    }
+
     protected $fillable = [
         'user_id',
         'edition_id',

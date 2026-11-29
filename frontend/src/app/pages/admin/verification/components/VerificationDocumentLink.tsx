@@ -7,6 +7,7 @@
 
 
 import React from "react";
+import { ProtectedDocumentLink } from "../../../../../components/ProtectedDocument";
 import { useApp } from "../../../../../context/AppContext";
 import type { Participant, ParticipantDocumentItem } from "../../../../../data/mockData";
 
@@ -91,13 +92,10 @@ export default function VerificationDocumentLink({ participant, document, childr
   const { href } = getVerificationDocumentMeta(participant, document, participantResources);
 
   return (
-    <button
-      type="button"
-      onClick={() => {
-        if (!href || typeof window === "undefined") return;
-        window.open(href, "_blank", "noopener,noreferrer");
-      }}
-      disabled={!href}
+    <ProtectedDocumentLink
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
       className={className}
       style={{
         ...style,
@@ -107,7 +105,7 @@ export default function VerificationDocumentLink({ participant, document, childr
       title={title ?? (href ? "Buka dokumen di tab baru" : "File belum tersedia")}
     >
       {children}
-    </button>
+    </ProtectedDocumentLink>
   );
 }
 

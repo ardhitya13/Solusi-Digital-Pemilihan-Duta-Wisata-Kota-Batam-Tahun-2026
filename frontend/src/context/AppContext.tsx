@@ -53,6 +53,7 @@ export type AuthUser = {
 };
 
 export type VotePublicCandidate = {
+  publicProfile?: PublicFinalistListItem["public_profile"];
   id: string;
   participantId: string;
   number: string;
@@ -540,6 +541,7 @@ function buildVoteCandidatesFromPublicFinalists(
         name: buildVoteDisplayName(normalizedGender, item.name ?? "Peserta"),
         gender: normalizedGender,
         education: education || "-",
+        publicProfile: item.public_profile ?? null,
         photo: normalizeVoteCandidatePhoto(item.photo),
         instagramHandle: instagram.handle,
         instagramProfileUrl:

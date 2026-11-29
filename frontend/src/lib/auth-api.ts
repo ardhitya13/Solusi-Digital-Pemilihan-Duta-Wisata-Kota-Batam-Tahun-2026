@@ -311,7 +311,16 @@ export type JudgeParticipantsResponse = {
   total: number;
 };
 
+export type PublicParticipantProfile = {
+  hobbies: string | null;
+  skills: string | null;
+  languages: string | null;
+  experience: string | null;
+  achievement: string | null;
+};
+
 export type PublicFinalistListItem = {
+  public_profile?: PublicParticipantProfile | null;
   id: number;
   name: string;
   participant_number?: string | null;

@@ -8,12 +8,14 @@ use App\Models\ParticipantProfile;
 use App\Models\User;
 use App\Models\CompetitionEdition;
 use App\Models\ParticipantRegistration;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * Controller layer entrypoint.
  * Handles HTTP request/response orchestration for this module.
@@ -21,6 +23,55 @@ use Illuminate\Validation\ValidationException;
 
 class ParticipantDocumentController extends Controller
 {
+    public function download(Request $request, ParticipantDocument $document): StreamedResponse
+    {
+        $user = $request->attributes->get('auth_user');
+        abort_unless($user && (
+            in_array($user->role, ['admin', 'super_admin'], true)
+            || ($user->role === 'participant' && (int) $document->user_id === (int) $user->id)
+        ), 403, 'Anda tidak berhak mengakses dokumen ini.');
+
+        abort_unless($document->hasSafePath(), 404);
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk('participant_documents');
+        abort_unless($disk->exists($document->path), 404);
+
+        return $disk->response($document->path, $document->original_name, [
+            'Content-Type' => $document->mime_type ?: 'application/octet-stream',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+        ], $request->boolean('download') ? 'attachment' : 'inline');
+    }
+
+    private function assertRequiredBiodata(User $user): void
+    {
+        $profile = $user->participantProfile;
+        $values = $user->only(['name', 'email', 'phone']);
+        $rules = [
+            'name' => ['required', 'string'], 'email' => ['required', 'email'],
+            'phone' => ['required', 'string'], 'national_id' => ['required', 'string'],
+            'birth_place' => ['required', 'string'], 'birth_date' => ['required', 'date', 'before_or_equal:today'],
+            'height_cm' => ['required', 'numeric', 'gt:0'], 'education' => ['required', 'string'],
+            'instagram' => ['required', 'string'],
+            'agreement_no_agency' => ['required', 'in:yes,no'],
+            'agreement_parent_permission' => ['required', 'in:yes,no'],
+            'agreement_all_stages' => ['required', 'in:yes,no'],
+            'motivation_statement' => ['required', 'string'],
+            'contribution_idea' => ['required', 'string'],
+            'public_speaking_experience' => ['required', 'string'],
+        ];
+        foreach (array_keys($rules) as $field) {
+            if (! array_key_exists($field, $values)) $values[$field] = $profile?->{$field};
+        }
+        $values['education'] = trim(implode(' ', array_filter([
+            $profile?->education_category, $profile?->education_institution,
+            $profile?->education_degree, $profile?->education_major,
+        ])));
+        foreach ($values as &$value) { if (is_string($value)) $value = trim($value); }
+        unset($value);
+        validator($values, $rules, ['required' => 'Data wajib :attribute belum lengkap.'])->validate();
+    }
+
     private const DOCUMENT_DEFINITIONS = [
         'identityCard' => ['label' => 'KTP / SIM / Paspor / Kartu Pelajar', 'required' => true, 'max_kb' => 5120],
         'closeUpPhoto' => ['label' => 'Foto Close Up 4R', 'required' => true, 'max_kb' => 3072],
@@ -196,13 +247,9 @@ class ParticipantDocumentController extends Controller
             ->where('edition_id', $edition->id)
             ->where('document_key', $documentKey)
             ->first();
-        if ($existing && is_string($existing->path) && $existing->path !== '') {
-            Storage::disk('public')->delete($existing->path);
-        }
-
         $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
         $path = 'participant-documents/'.$user->id.'/'.$documentKey.'-'.Str::uuid().'.'.$extension;
-        Storage::disk('public')->put($path, file_get_contents($file->getRealPath()));
+        Storage::disk('participant_documents')->put($path, file_get_contents($file->getRealPath()));
 
         ParticipantDocument::query()->updateOrCreate(
             [
@@ -223,6 +270,11 @@ class ParticipantDocumentController extends Controller
                 'note' => null,
             ]
         );
+
+        if ($existing && $existing->hasSafePath()) {
+            Storage::disk('participant_documents')->delete($existing->path);
+            Storage::disk('public')->delete($existing->path);
+        }
 
         $registration->status = 'draft';
         $registration->submitted_at = null;
@@ -246,6 +298,8 @@ class ParticipantDocumentController extends Controller
         if (! $edition || ! $registration) return response()->json(['message' => 'Mulai pendaftaran edisi aktif terlebih dahulu.'], 422);
         if (! $edition->registrationIsOpen()) return response()->json(['message' => 'Pendaftaran sedang ditutup oleh panitia.'], 422);
         if ($registration->eliminated_in_audition) return response()->json(['message' => 'Anda sudah tereliminasi pada tahap audisi.'], 422);
+
+        $this->assertRequiredBiodata($user);
 
         $documents = $user->participantDocuments()
             ->where('edition_id', $edition->id)
