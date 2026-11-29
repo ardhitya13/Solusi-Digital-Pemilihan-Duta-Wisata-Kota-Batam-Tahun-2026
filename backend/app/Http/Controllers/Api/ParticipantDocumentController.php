@@ -8,7 +8,6 @@ use App\Models\ParticipantProfile;
 use App\Models\User;
 use App\Models\CompetitionEdition;
 use App\Models\ParticipantRegistration;
-use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -32,11 +31,19 @@ class ParticipantDocumentController extends Controller
         ), 403, 'Anda tidak berhak mengakses dokumen ini.');
 
         abort_unless($document->hasSafePath(), 404);
-        /** @var FilesystemAdapter $disk */
         $disk = Storage::disk('participant_documents');
         abort_unless($disk->exists($document->path), 404);
 
-        return $disk->response($document->path, $document->original_name, [
+        $stream = $disk->readStream($document->path);
+        abort_unless(is_resource($stream), 404, 'Dokumen tidak dapat dibaca.');
+
+        return response()->streamDownload(static function () use ($stream): void {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, $document->original_name, [
             'Content-Type' => $document->mime_type ?: 'application/octet-stream',
             'Cache-Control' => 'private, no-store, max-age=0',
             'X-Content-Type-Options' => 'nosniff',
