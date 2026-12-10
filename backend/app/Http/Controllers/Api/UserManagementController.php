@@ -27,7 +27,6 @@ class UserManagementController extends Controller
         'identityCard' => ['label' => 'KTP / SIM / Paspor / Kartu Pelajar', 'required' => true],
         'closeUpPhoto' => ['label' => 'Foto Close Up 4R', 'required' => true],
         'fullBodyPhoto' => ['label' => 'Foto Full Body 4R', 'required' => true],
-        'formS01' => ['label' => 'Formulir S-01', 'required' => false],
         'formS02' => ['label' => 'Formulir S-02', 'required' => false],
         'formS03' => ['label' => 'Formulir S-03', 'required' => false],
         'formS04' => ['label' => 'Formulir S-04', 'required' => false],

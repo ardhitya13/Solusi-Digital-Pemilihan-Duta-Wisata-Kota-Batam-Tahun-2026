@@ -36,13 +36,6 @@ class ParticipantPdfController extends Controller
             'urlPath' => 'fullBodyUrl',
         ],
         [
-            'labelPath' => 'documentLabels.formS01',
-            'labelFallback' => 'Formulir S-01',
-            'statusPath' => 's01Status',
-            'filePath' => 's01File',
-            'urlPath' => 's01Url',
-        ],
-        [
             'labelPath' => 'documentLabels.formS02',
             'labelFallback' => 'Formulir S-02',
             'statusPath' => 's02Status',

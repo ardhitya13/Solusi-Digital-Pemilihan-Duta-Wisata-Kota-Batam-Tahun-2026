@@ -22,6 +22,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ParticipantDocumentController extends Controller
 {
+    /** S-01 tetap dipertahankan sebagai data historis, tetapi bukan alur aktif. */
+    private const LEGACY_DOCUMENT_KEYS = ['formS01'];
+
     public function download(Request $request, ParticipantDocument $document): StreamedResponse
     {
         $user = $request->attributes->get('auth_user');
@@ -56,7 +59,7 @@ class ParticipantDocumentController extends Controller
         $values = $user->only(['name', 'email', 'phone']);
         $rules = [
             'name' => ['required', 'string'], 'email' => ['required', 'email'],
-            'phone' => ['required', 'string'], 'national_id' => ['required', 'string'],
+            'phone' => ['required', 'string'], 'national_id' => ['required', 'digits:16'],
             'birth_place' => ['required', 'string'], 'birth_date' => ['required', 'date', 'before_or_equal:today'],
             'height_cm' => ['required', 'numeric', 'gt:0'], 'education' => ['required', 'string'],
             'instagram' => ['required', 'string'],
@@ -125,8 +128,10 @@ class ParticipantDocumentController extends Controller
         $edition = $this->activeEdition();
         $registration = $this->activeRegistration($user);
         $documents = $user->participantDocuments()
-            ->when($edition, fn ($query) => $query->where('edition_id', $edition->id))
-            ->orderBy('id')->get()->map(fn ($doc) => [
+            ->when($edition, fn ($query) => $query->where(function ($scope) use ($edition): void {
+                $scope->where('edition_id', $edition->id)->orWhereNull('edition_id');
+            }))
+            ->orderByDesc('id')->get()->map(fn ($doc) => [
             'key' => $doc->document_key,
             'label' => $doc->label,
             'required' => (bool) $doc->is_required,
@@ -138,7 +143,7 @@ class ParticipantDocumentController extends Controller
             'url' => $doc->url,
             'uploaded_at' => $doc->uploaded_at?->toISOString(),
             'note' => $doc->note,
-        ])->values()->all();
+        ])->reject(fn (array $document): bool => in_array($document['key'], self::LEGACY_DOCUMENT_KEYS, true))->unique('key')->values()->all();
 
         return [
             'id' => $user->id,
@@ -228,6 +233,11 @@ class ParticipantDocumentController extends Controller
         ]);
 
         $documentKey = $validated['document_key'];
+        if (in_array($documentKey, self::LEGACY_DOCUMENT_KEYS, true)) {
+            throw ValidationException::withMessages([
+                'document_key' => ['Dokumen S-01 tidak lagi diunggah sebagai persyaratan. Lengkapi data melalui halaman biodata peserta.'],
+            ]);
+        }
         if (! array_key_exists($documentKey, self::DOCUMENT_DEFINITIONS)) {
             throw ValidationException::withMessages([
                 'document_key' => ['Jenis dokumen tidak valid.'],
@@ -309,9 +319,11 @@ class ParticipantDocumentController extends Controller
         $this->assertRequiredBiodata($user);
 
         $documents = $user->participantDocuments()
-            ->where('edition_id', $edition->id)
+            ->where(function ($scope) use ($edition): void {
+                $scope->where('edition_id', $edition->id)->orWhereNull('edition_id');
+            })
             ->whereIn('document_key', array_keys(self::DOCUMENT_DEFINITIONS))
-            ->get()
+            ->orderByDesc('id')->get()->unique('document_key')
             ->keyBy('document_key');
         $missingRequired = [];
         foreach (self::DOCUMENT_DEFINITIONS as $key => $definition) {

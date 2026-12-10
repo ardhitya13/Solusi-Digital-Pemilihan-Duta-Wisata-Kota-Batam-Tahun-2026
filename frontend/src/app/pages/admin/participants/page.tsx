@@ -56,7 +56,7 @@ type ParticipantExtended = Participant & {
 };
 
 function getAdminDocuments(participant: Participant): AdminParticipantDocument[] {
-  return (participant.documents ?? []) as AdminParticipantDocument[];
+  return (participant.documents ?? []).filter((document) => document.key !== "formS01") as AdminParticipantDocument[];
 }
 
 function getAdminParticipantVerificationStatus(participant: ParticipantExtended): VerificationStatus {
@@ -444,7 +444,6 @@ export default function AdminParticipantsPage() {
     identityCard: "KTP / SIM / Paspor / Kartu Pelajar",
     closeUpPhoto: "Foto Close Up 4R",
     fullBodyPhoto: "Foto Full Body 4R",
-    formS01: "Formulir S-01",
     formS02: "Formulir S-02",
     formS03: "Formulir S-03",
     formS04: "Formulir S-04",
@@ -494,7 +493,6 @@ export default function AdminParticipantsPage() {
     const identityCard = getDocumentMeta(extended, "identityCard", isParticipantVerifiedByAdmin);
     const closeUpPhoto = getDocumentMeta(extended, "closeUpPhoto", isParticipantVerifiedByAdmin);
     const fullBodyPhoto = getDocumentMeta(extended, "fullBodyPhoto", isParticipantVerifiedByAdmin);
-    const formS01 = getDocumentMeta(extended, "formS01", isParticipantVerifiedByAdmin);
     const formS02 = getDocumentMeta(extended, "formS02", isParticipantVerifiedByAdmin);
     const formS03 = getDocumentMeta(extended, "formS03", isParticipantVerifiedByAdmin);
     const formS04 = getDocumentMeta(extended, "formS04", isParticipantVerifiedByAdmin);
@@ -556,9 +554,6 @@ export default function AdminParticipantsPage() {
       fullBodyStatus: fullBodyPhoto.statusLabel,
       fullBodyFile: fullBodyPhoto.fileName,
       fullBodyUrl: fullBodyPhoto.url,
-      s01Status: formS01.statusLabel,
-      s01File: formS01.fileName,
-      s01Url: formS01.url,
       s02Status: formS02.statusLabel,
       s02File: formS02.fileName,
       s02Url: formS02.url,
@@ -634,9 +629,6 @@ export default function AdminParticipantsPage() {
       "Status Foto Full Body 4R",
       "File Foto Full Body 4R",
       "URL Foto Full Body 4R",
-      "Status Formulir S-01",
-      "File Formulir S-01",
-      "URL Formulir S-01",
       "Status Formulir S-02",
       "File Formulir S-02",
       "URL Formulir S-02",
@@ -711,9 +703,6 @@ export default function AdminParticipantsPage() {
           row.fullBodyStatus,
           row.fullBodyFile,
           row.fullBodyUrl,
-          row.s01Status,
-          row.s01File,
-          row.s01Url,
           row.s02Status,
           row.s02File,
           row.s02Url,

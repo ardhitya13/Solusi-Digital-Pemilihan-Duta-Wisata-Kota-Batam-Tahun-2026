@@ -33,8 +33,6 @@ function resolveOfficialDocumentHref(documentKey: string, participantResources: 
   switch (documentKey) {
     case "guide-form":
       return participantResources.guideDocument.fileDataUrl || participantResources.guideDocument.linkUrl || "/participant-resources/Buku-Panduan-Duta-Wisata-2026.pdf";
-    case "form-s1":
-      return participantResources.formS1Document.fileDataUrl || participantResources.formS1Document.linkUrl || "/participant-resources/S-01-Formulir-Pendaftaran-Encik-Puan-Batam-2026.pdf";
     case "form-s2":
       return participantResources.formS2Document.fileDataUrl || participantResources.formS2Document.linkUrl || "/participant-resources/S-02-Surat-Izin-Orang-Tua-Encik-Puan-Batam-2026.pdf";
     case "form-s3":

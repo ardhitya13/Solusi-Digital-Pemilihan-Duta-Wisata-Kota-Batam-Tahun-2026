@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import NextImage from "next/image";
-import { Save, Upload, CheckCircle, X, AlertTriangle } from "lucide-react";
+import { Save, Upload, CheckCircle, X, AlertTriangle, Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useApp } from "../../../../context/AppContext";
 import GoldCard from "../../../../components/dashboard/GoldCard";
@@ -352,6 +352,7 @@ export default function BiodataPage() {
   const [showMajorDropdown, setShowMajorDropdown] = useState(false);
   const [showLanguageDropdown, setShowLanguageDropdown] = useState(false);
   const [customLanguageInput, setCustomLanguageInput] = useState("");
+  const [showNationalId, setShowNationalId] = useState(false);
   const institutionRef = useRef<HTMLDivElement | null>(null);
   const majorRef = useRef<HTMLDivElement | null>(null);
   const languageRef = useRef<HTMLDivElement | null>(null);
@@ -1920,7 +1921,42 @@ export default function BiodataPage() {
                 </div>
               ) : null}
             </div>
-            {renderInputField({ label: "NIK", name: "nationalId", placeholder: "16 digit NIK", required: true })}
+            <div>
+              <label
+                className="block text-xs mb-1.5"
+                style={{ color: "#C8A24D", fontFamily: "var(--font-poppins)", fontWeight: 600 }}
+              >
+                NIK <span style={{ color: "#ef4444" }}>*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showNationalId ? "text" : "password"}
+                  value={form.nationalId}
+                  onChange={(event) => updateFormField("nationalId", event.target.value.replace(/\D/g, "").slice(0, 16))}
+                  placeholder="16 digit NIK"
+                  inputMode="numeric"
+                  maxLength={16}
+                  autoComplete="off"
+                  className="w-full rounded-xl pl-4 pr-12 py-3 text-sm outline-none transition-all"
+                  style={inputStyle}
+                  onFocus={(event) => (event.currentTarget.style.borderColor = "rgba(200,162,77,0.6)")}
+                  onBlur={(event) => (event.currentTarget.style.borderColor = "rgba(200,162,77,0.25)")}
+                />
+                <button
+                  type="button"
+                  aria-label={showNationalId ? "Sembunyikan NIK" : "Tampilkan NIK"}
+                  title={showNationalId ? "Sembunyikan NIK" : "Tampilkan NIK"}
+                  onClick={() => setShowNationalId((visible) => !visible)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md"
+                  style={{ color: "#C8A24D" }}
+                >
+                  {showNationalId ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+              <p className="text-xs mt-1" style={{ color: "#888", fontFamily: "var(--font-poppins)" }}>
+                NIK wajib terdiri dari 16 digit dan hanya dapat dilihat pada halaman biodata pribadi.
+              </p>
+            </div>
             {renderInputField({ label: "Tempat Lahir", name: "birthPlace", placeholder: "Batam", required: true })}
             {renderBirthDateField()}
             <div>

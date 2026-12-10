@@ -90,7 +90,6 @@ export type ParticipantVerificationIssueTarget =
   | "identityCard"
   | "closeUpPhoto"
   | "fullBodyPhoto"
-  | "formS01"
   | "formS02"
   | "formS03"
   | "formS04"
@@ -650,7 +649,6 @@ const reviewTargetLabels: Record<ParticipantVerificationIssueTarget, string> = {
   identityCard: "KTP",
   closeUpPhoto: "Foto Close Up",
   fullBodyPhoto: "Foto Full Body",
-  formS01: "Form S-01",
   formS02: "Form S-02",
   formS03: "Form S-03",
   formS04: "Form S-04",
@@ -660,10 +658,8 @@ const reviewTargetLabels: Record<ParticipantVerificationIssueTarget, string> = {
 };
 
 const documentBlueprint: Array<{ key: string; label: string; target: ParticipantVerificationIssueTarget }> = [
-  { key: "guide-form", label: "Panduan / Form Resmi", target: "formS01" },
   { key: "close-up", label: "Foto Close Up", target: "closeUpPhoto" },
   { key: "full-body", label: "Foto Full Body", target: "fullBodyPhoto" },
-  { key: "form-s1", label: "Form S-01", target: "formS01" },
   { key: "form-s2", label: "Form S-02", target: "formS02" },
   { key: "form-s3", label: "Form S-03", target: "formS03" },
   { key: "form-s4", label: "Form S-04", target: "formS04" },

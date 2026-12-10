@@ -18,7 +18,6 @@ class JudgeParticipantController extends Controller
         'identityCard' => ['label' => 'KTP / SIM / Paspor / Kartu Pelajar', 'required' => true],
         'closeUpPhoto' => ['label' => 'Foto Close Up 4R', 'required' => true],
         'fullBodyPhoto' => ['label' => 'Foto Full Body 4R', 'required' => true],
-        'formS01' => ['label' => 'Formulir S-01', 'required' => false],
         'formS02' => ['label' => 'Formulir S-02', 'required' => false],
         'formS03' => ['label' => 'Formulir S-03', 'required' => false],
         'formS04' => ['label' => 'Formulir S-04', 'required' => false],
@@ -80,7 +79,7 @@ class JudgeParticipantController extends Controller
                 'participantProfile.measurement:participant_profile_id,height_cm,weight_kg,shirt_size,chest_circumference_cm,waist_circumference_cm,hip_circumference_cm,pants_size,shoe_size',
                 'participantProfile.background:participant_profile_id,education_category,education_institution,education_degree,education_major,occupation,skills,hobbies,languages',
                 'participantProfile.statement:participant_profile_id,vision,mission,experience,achievement,agreement_no_agency,agency_name,agreement_parent_permission,agreement_all_stages,motivation_statement,contribution_idea,public_speaking_experience',
-                'participantDocuments' => fn ($query) => $query->where('edition_id', $edition->id),
+                'participantDocuments' => fn ($query) => $query->where('edition_id', $edition->id)->where('document_key', '!=', 'formS01'),
                 'participantRegistrations' => fn ($query) => $query->where('edition_id', $edition->id),
             ])
             ->orderByDesc('id')

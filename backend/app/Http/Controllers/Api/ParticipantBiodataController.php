@@ -108,8 +108,12 @@ class ParticipantBiodataController extends Controller
         $edition = CompetitionEdition::active();
         $registration = $edition ? ParticipantRegistration::query()->where('edition_id', $edition->id)->where('user_id', $user->id)->first() : null;
         $documents = $user->participantDocuments()
-            ->when($edition, fn ($query) => $query->where('edition_id', $edition->id))
-            ->orderBy('id')->get()->map(fn ($doc) => [
+            ->when($edition, fn ($query) => $query->where(function ($scope) use ($edition): void {
+                $scope->where('edition_id', $edition->id)->orWhereNull('edition_id');
+            }))
+            // S-01 historis tetap tersimpan, tetapi tidak lagi menjadi bagian dari alur peserta.
+            ->where('document_key', '!=', 'formS01')
+            ->orderByDesc('id')->get()->unique('document_key')->map(fn ($doc) => [
             'key' => $doc->document_key,
             'label' => $doc->label,
             'required' => (bool) $doc->is_required,
@@ -229,7 +233,7 @@ class ParticipantBiodataController extends Controller
             'gender' => ['sometimes', 'required', Rule::in(['Encik', 'Puan'])],
             'nickname' => ['sometimes', 'nullable', 'string', 'max:120'],
             'religion' => ['sometimes', 'nullable', 'string', 'max:80'],
-            'national_id' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'national_id' => ['sometimes', 'nullable', 'digits:16'],
             'current_status' => ['sometimes', 'nullable', 'string', 'max:120'],
             'birth_place' => ['sometimes', 'nullable', 'string', 'max:120'],
             'birth_date' => ['sometimes', 'nullable', 'date'],

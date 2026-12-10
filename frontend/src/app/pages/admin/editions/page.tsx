@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarRange, CheckCircle2, Lock, Play, Plus, RefreshCw, Users } from "lucide-react";
+import { CalendarRange, CheckCircle2, Lock, Pencil, Play, Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import GoldCard from "../../../../components/dashboard/GoldCard";
 import { GoldButton } from "../../../../components/ui/GoldButton";
+import ActionModal from "../../../../components/ui/ActionModal";
 import { getParticipantAuthSession } from "../../../../lib/auth-storage";
 import { getReadableApiError } from "../../../../lib/api";
-import { createEdition, fetchEditionRegistrations, fetchEditions, updateEdition, type CompetitionEdition, type EditionRegistrationRow, type EditionStatus } from "../../../../lib/competition-edition-api";
+import { createEdition, deleteEdition, fetchEditionRegistrations, fetchEditions, updateEdition, type CompetitionEdition, type EditionRegistrationRow, type EditionStatus } from "../../../../lib/competition-edition-api";
 
 const statusLabel: Record<EditionStatus, string> = {
   draft: "Draft", registration_open: "Pendaftaran Dibuka", registration_closed: "Pendaftaran Ditutup",
@@ -21,6 +22,7 @@ export default function CompetitionEditionsPage() {
   const [message, setMessage] = useState("");
   const [recapEdition, setRecapEdition] = useState<CompetitionEdition | null>(null);
   const [recapRows, setRecapRows] = useState<EditionRegistrationRow[]>([]);
+  const [dialog, setDialog] = useState<{ type: "delete" | "reopen" | "note"; item: CompetitionEdition; reason: string } | null>(null);
 
   const token = () => getParticipantAuthSession()?.token ?? "";
   const load = useCallback(async () => {
@@ -53,10 +55,58 @@ export default function CompetitionEditionsPage() {
     finally { setBusyId(null); }
   }
 
+  async function removeEdition(item: CompetitionEdition) {
+    if (item.is_active) {
+      setMessage("Edisi aktif tidak dapat dihapus. Jadikan edisi lain aktif terlebih dahulu.");
+      return;
+    }
+
+    setBusyId(item.id);
+    try {
+      setMessage("");
+      await deleteEdition(token(), item.id);
+      if (recapEdition?.id === item.id) {
+        setRecapEdition(null);
+        setRecapRows([]);
+      }
+      setMessage(`Edisi ${item.year} berhasil dihapus.`);
+      await load();
+    } catch (error) {
+      setMessage(getReadableApiError(error));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   function reopen(item: CompetitionEdition) {
-    const reason = window.prompt("Alasan membuka kembali pendaftaran:", "Perpanjangan waktu pendaftaran");
-    if (reason === null) return;
-    void change(item, { status: "registration_open", registration_reopen_reason: reason, is_active: true });
+    const isNewEdition = item.status === "draft";
+    const defaultReason = isNewEdition
+      ? `Pembukaan pendaftaran baru untuk Edisi ${item.year}.`
+      : `Perpanjangan waktu pendaftaran Edisi ${item.year}.`;
+    if (isNewEdition) {
+      void change(item, { status: "registration_open", registration_reopen_reason: defaultReason, is_active: true });
+      return;
+    }
+    setDialog({ type: "reopen", item, reason: defaultReason });
+  }
+
+  function confirmDialogAction() {
+    if (!dialog) return;
+    const { type, item, reason } = dialog;
+    setDialog(null);
+    if (type === "delete") {
+      void removeEdition(item);
+      return;
+    }
+    if (type === "note") {
+      void change(item, { registration_reopen_reason: reason.trim() || null });
+      return;
+    }
+    void change(item, {
+      status: "registration_open",
+      registration_reopen_reason: reason.trim() || `Perpanjangan waktu pendaftaran Edisi ${item.year}.`,
+      is_active: true,
+    });
   }
 
   async function showRecap(item: CompetitionEdition) {
@@ -107,11 +157,24 @@ export default function CompetitionEditionsPage() {
               <div className="flex flex-wrap gap-2">
                 <GoldButton size="sm" variant="outline" disabled={busyId === item.id} onClick={() => void showRecap(item)}><Users size={14} /> Lihat Rekap</GoldButton>
                 {!item.is_active && <GoldButton size="sm" variant="outline" disabled={busyId === item.id} onClick={() => void change(item, { is_active: true })}><Play size={14} /> Jadikan Aktif</GoldButton>}
-                {item.status !== "registration_open" && item.status !== "archived" && <GoldButton size="sm" disabled={busyId === item.id} onClick={() => reopen(item)}><RefreshCw size={14} /> {item.status === "draft" ? "Buka Pendaftaran" : "Buka Kembali"}</GoldButton>}
+                {item.status !== "registration_open" && <GoldButton size="sm" disabled={busyId === item.id} onClick={() => reopen(item)}><RefreshCw size={14} /> {item.status === "draft" ? "Buka Pendaftaran" : item.status === "archived" ? "Aktifkan & Buka" : "Buka Kembali"}</GoldButton>}
                 {item.status === "registration_open" && <GoldButton size="sm" variant="outline" disabled={busyId === item.id} onClick={() => void change(item, { status: "registration_closed" })}><Lock size={14} /> Tutup Pendaftaran</GoldButton>}
                 {item.status !== "archived" && <GoldButton size="sm" variant="ghost" disabled={busyId === item.id} onClick={() => void change(item, { status: "archived", is_active: false })}>Arsipkan</GoldButton>}
+                {!item.is_active && <GoldButton size="sm" variant="ghost" className="text-red-400 hover:text-red-300" disabled={busyId === item.id} onClick={() => setDialog({ type: "delete", item, reason: "" })}><Trash2 size={14} /> Hapus</GoldButton>}
               </div>
-              {item.registration_reopen_reason && <p className="text-xs mt-4" style={{ color: "#A3A3A3" }}>Catatan: {item.registration_reopen_reason}</p>}
+              <div className="mt-4 flex items-start gap-2">
+                <p className="text-xs flex-1" style={{ color: "#A3A3A3" }}>
+                  {item.registration_reopen_reason ? `Catatan: ${item.registration_reopen_reason}` : "Belum ada catatan pembukaan pendaftaran."}
+                </p>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-xs"
+                  style={{ color: "#C8A24D" }}
+                  onClick={() => setDialog({ type: "note", item, reason: item.registration_reopen_reason ?? "" })}
+                >
+                  <Pencil size={12} /> Ubah Catatan
+                </button>
+              </div>
             </GoldCard>
           ))}
         </div>
@@ -131,6 +194,19 @@ export default function CompetitionEditionsPage() {
           )}
         </GoldCard>
       )}
+
+      <ActionModal
+        open={Boolean(dialog)}
+        title={dialog?.type === "delete" ? `Hapus Edisi ${dialog.item.year}?` : dialog?.type === "note" ? `Catatan Edisi ${dialog.item.year}` : `Buka Kembali Edisi ${dialog?.item.year ?? ""}`}
+        message={dialog?.type === "delete" ? "Pendaftaran, dokumen, nilai, dan pengaturan publikasi yang terkait edisi ini akan dihapus. Akun serta biodata peserta tetap dipertahankan." : dialog?.type === "note" ? "Tambahkan atau perbarui catatan agar alasan perubahan status edisi terdokumentasi." : "Tuliskan alasan pembukaan kembali pendaftaran edisi ini."}
+        confirmLabel={dialog?.type === "delete" ? "Hapus Edisi" : dialog?.type === "note" ? "Simpan Catatan" : "Buka Pendaftaran"}
+        danger={dialog?.type === "delete"}
+        inputLabel={dialog?.type === "reopen" ? "Alasan" : dialog?.type === "note" ? "Catatan" : undefined}
+        inputValue={dialog?.reason ?? ""}
+        onInputChange={(reason) => setDialog((current) => current ? { ...current, reason } : current)}
+        onClose={() => setDialog(null)}
+        onConfirm={confirmDialogAction}
+      />
     </div>
   );
 }

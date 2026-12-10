@@ -111,6 +111,7 @@ Route::prefix('super-admin')->middleware(['jwt.auth', 'role:super_admin,admin'])
     Route::get('/competition-editions', [CompetitionEditionController::class, 'index']);
     Route::post('/competition-editions', [CompetitionEditionController::class, 'store']);
     Route::patch('/competition-editions/{id}', [CompetitionEditionController::class, 'update']);
+    Route::delete('/competition-editions/{id}', [CompetitionEditionController::class, 'destroy']);
     Route::get('/competition-editions/{id}/registrations', [CompetitionEditionController::class, 'registrations']);
 });
 

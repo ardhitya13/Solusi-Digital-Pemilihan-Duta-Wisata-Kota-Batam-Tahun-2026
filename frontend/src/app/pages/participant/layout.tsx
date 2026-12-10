@@ -75,7 +75,6 @@ const documentIssueTargetMap: Record<string, NonNullable<Participant["verificati
   identityCard: "identityCard",
   closeUpPhoto: "closeUpPhoto",
   fullBodyPhoto: "fullBodyPhoto",
-  formS01: "formS01",
   formS02: "formS02",
   formS03: "formS03",
   formS04: "formS04",

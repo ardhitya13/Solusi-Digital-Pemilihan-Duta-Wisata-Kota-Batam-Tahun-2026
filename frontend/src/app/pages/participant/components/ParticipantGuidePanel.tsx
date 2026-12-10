@@ -57,12 +57,9 @@ export default function ParticipantGuidePanel() {
     },
     {
       title: "Form S-01",
-      href: resolveDocumentHref(
-        participantResources.formS1Document.fileDataUrl,
-        participantResources.formS1Document.linkUrl,
-        "/participant-resources/S-01-Formulir-Pendaftaran-Encik-Puan-Batam-2026.pdf"
-      ),
-      note: "Formulir pendaftaran peserta.",
+      href: "/pages/participant/biodata",
+      note: "Isi data Form S-01 melalui halaman biodata peserta.",
+      internal: true,
     },
     {
       title: "Form S-02",
@@ -164,30 +161,37 @@ export default function ParticipantGuidePanel() {
         <div className="flex items-center gap-2 mb-4">
           <Download size={16} style={{ color: "#C8A24D" }} />
           <h3 className="text-sm font-bold" style={{ color: "#F5E6C8", fontFamily: "var(--font-cinzel)" }}>
-            Unduh Dokumen Resmi
+            Dokumen Resmi & Formulir
           </h3>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {resourceItems.map((item) => (
-            <a
-              key={item.title}
-              href={item.href}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-xl p-3 transition-all"
-              style={{
-                background: "rgba(200,162,77,0.07)",
-                border: "1px solid rgba(200,162,77,0.22)",
-              }}
-            >
-              <p className="text-xs sm:text-sm font-semibold mb-1" style={{ color: "#F5E6C8", fontFamily: "var(--font-poppins)" }}>
-                {item.title}
-              </p>
-              <p className="text-xs" style={{ color: "#BDBDBD", fontFamily: "var(--font-poppins)" }}>
-                {item.note}
-              </p>
-            </a>
-          ))}
+          {resourceItems.map((item) => {
+            const content = (
+              <>
+                <p className="text-xs sm:text-sm font-semibold mb-1" style={{ color: "#F5E6C8", fontFamily: "var(--font-poppins)" }}>
+                  {item.title}
+                </p>
+                <p className="text-xs" style={{ color: "#BDBDBD", fontFamily: "var(--font-poppins)" }}>
+                  {item.note}
+                </p>
+              </>
+            );
+            const cardClassName = "rounded-xl p-3 transition-all";
+            const cardStyle = {
+              background: "rgba(200,162,77,0.07)",
+              border: "1px solid rgba(200,162,77,0.22)",
+            };
+
+            return item.internal ? (
+              <Link key={item.title} href={item.href} className={cardClassName} style={cardStyle}>
+                {content}
+              </Link>
+            ) : (
+              <a key={item.title} href={item.href} target="_blank" rel="noreferrer" className={cardClassName} style={cardStyle}>
+                {content}
+              </a>
+            );
+          })}
         </div>
         <div className="mt-4 space-y-1">
           <Link href={guideLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs mr-4" style={{ color: "#C8A24D", fontFamily: "var(--font-poppins)" }}>
@@ -209,7 +213,7 @@ export default function ParticipantGuidePanel() {
           </p>
         ) : null}
         <ol className="space-y-2 list-decimal pl-4 text-xs sm:text-sm" style={{ color: "#BDBDBD", fontFamily: "var(--font-poppins)" }}>
-          <li>Unduh file Form S-01, S-02, S-03, dan S-04.</li>
+          <li>Unduh file Form S-02, S-03, dan S-04. Data Form S-01 diisi melalui halaman biodata peserta.</li>
           <li>Cetak semua form.</li>
           <li>Isi form dengan data valid dan dapat dipertanggungjawabkan.</li>
           <li>Tanda tangani form di bagian yang diminta.</li>

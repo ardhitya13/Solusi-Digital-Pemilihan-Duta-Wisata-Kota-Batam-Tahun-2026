@@ -376,7 +376,7 @@ export default function ParticipantPdfDocument({
             <Image src={logoSrc} style={styles.logo} />
             <View style={styles.titleWrap}>
               <Text style={styles.title}>LAMPIRAN BIODATA PESERTA</Text>
-              <Text style={styles.subtitle}>Data Tambahan Form S-01</Text>
+              <Text style={styles.subtitle}>Data Tambahan Biodata Peserta</Text>
               <Text style={styles.dept}>Pemilihan Duta Wisata Kota Batam 2026</Text>
             </View>
             <View style={styles.participantNumberWrap}>

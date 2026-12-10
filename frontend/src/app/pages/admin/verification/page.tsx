@@ -65,7 +65,6 @@ const documentDisplayOrder = [
   "identityCard",
   "closeUpPhoto",
   "fullBodyPhoto",
-  "formS01",
   "formS02",
   "formS03",
   "formS04",
@@ -80,7 +79,6 @@ const documentIssueTargetMap: Record<string, ParticipantVerificationIssue["targe
   identityCard: "identityCard",
   closeUpPhoto: "closeUpPhoto",
   fullBodyPhoto: "fullBodyPhoto",
-  formS01: "formS01",
   formS02: "formS02",
   formS03: "formS03",
   formS04: "formS04",
@@ -92,6 +90,10 @@ function hasUploadedDocument(document: NonNullable<Participant["documents"]>[num
       (document.originalName ?? "").trim() ||
       (document.mimeType ?? "").trim()
   );
+}
+
+function getActiveDocuments(participant: Participant) {
+  return (participant.documents ?? []).filter((document) => document.key !== "formS01");
 }
 
 function toSocialHandle(value?: string | null): string {
@@ -318,7 +320,7 @@ export default function AdminVerificationPage() {
         ) ?? [];
 
       const documents: ParticipantDocumentItem[] =
-        participant.documents?.map((document): ParticipantDocumentItem => {
+        getActiveDocuments(participant).map((document): ParticipantDocumentItem => {
           const linkedItem = reviewItems.find((item) => item.target === document.key || item.label === document.label);
           if (!linkedItem) return document;
 
@@ -356,7 +358,7 @@ export default function AdminVerificationPage() {
   ) => {
     updateParticipantFields(participantId, (participant) => {
       const documents =
-        participant.documents?.map((document) =>
+        getActiveDocuments(participant).map((document) =>
           document.key === documentKey
             ? {
                 ...document,
@@ -395,7 +397,7 @@ export default function AdminVerificationPage() {
       return;
     }
 
-    const payloadDocuments = (participant.documents ?? []).map((doc) => ({
+    const payloadDocuments = getActiveDocuments(participant).map((doc) => ({
       key: doc.key,
       status: doc.status,
       note: doc.note ?? null,
@@ -529,7 +531,7 @@ export default function AdminVerificationPage() {
                       {participant.number} - {participant.education} - Daftar: {participant.registeredAt}
                     </p>
                     <div className="flex flex-wrap gap-2 mt-2">
-                      {(participant.documents ?? [])
+                      {getActiveDocuments(participant)
                         .slice()
                         .sort((a, b) => {
                           const rankA = documentOrderMap.get(a.key) ?? 999;
@@ -890,7 +892,7 @@ export default function AdminVerificationPage() {
                           Status Dokumen
                         </p>
                         <div className="space-y-2">
-                          {(participant.documents ?? [])
+                          {getActiveDocuments(participant)
                             .slice()
                             .sort((a, b) => {
                               const rankA = documentOrderMap.get(a.key) ?? 999;

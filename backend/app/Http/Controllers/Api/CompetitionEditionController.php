@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\CompetitionEdition;
+use App\Models\ParticipantDocument;
 use App\Models\ParticipantProfile;
 use App\Models\ParticipantRegistration;
 use Illuminate\Http\JsonResponse;
@@ -106,6 +107,25 @@ class CompetitionEditionController extends Controller
             $edition->fill($data)->save();
         });
         return response()->json(['message' => 'Pengaturan edisi berhasil disimpan.', 'data' => $this->payload($edition->fresh(), true)]);
+    }
+
+    public function destroy(int $id): JsonResponse
+    {
+        $edition = CompetitionEdition::query()->findOrFail($id);
+
+        if ($edition->is_active) {
+            return response()->json(['message' => 'Edisi aktif tidak dapat dihapus. Jadikan edisi lain aktif terlebih dahulu.'], 422);
+        }
+
+        // Dokumen peserta adalah aset milik akun peserta. Lepaskan dari edisi
+        // yang dihapus agar foreign key cascade tidak menghapus berkasnya.
+        ParticipantDocument::query()
+            ->where('edition_id', $edition->id)
+            ->update(['edition_id' => null]);
+
+        $edition->delete();
+
+        return response()->json(['message' => 'Edisi dan seluruh data pendaftaran yang terkait berhasil dihapus. Akun peserta tetap dipertahankan.']);
     }
 
     public function registrations(Request $request, int $id): JsonResponse

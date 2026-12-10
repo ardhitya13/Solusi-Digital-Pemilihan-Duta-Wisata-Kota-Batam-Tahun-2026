@@ -63,17 +63,6 @@ export const requiredDocuments: DocumentItem[] = [
  */
 export const optionalDocuments: DocumentItem[] = [
   {
-    key: "formS01",
-    label: "Formulir S-01",
-    required: false,
-    accept: "image/*,.pdf",
-    maxSize: "5 MB",
-    description: "Formulir pendaftaran resmi yang sudah diisi dan ditandatangani.",
-    icon: "file",
-    templatePath: "/participant-resources/S-01-Formulir-Pendaftaran-Encik-Puan-Batam-2026.pdf",
-    templateLabel: "Unduh Form S-01",
-  },
-  {
     key: "formS02",
     label: "Formulir S-02",
     required: false,
@@ -126,11 +115,6 @@ export const resourceDownloads = [
     title: "Buku Panduan Duta Wisata 2026",
     href: "/participant-resources/Buku-Panduan-Duta-Wisata-2026.pdf",
     note: "Wajib dibaca sebelum isi biodata dan upload berkas.",
-  },
-  {
-    title: "Form S-01",
-    href: "/participant-resources/S-01-Formulir-Pendaftaran-Encik-Puan-Batam-2026.pdf",
-    note: "Formulir pendaftaran peserta.",
   },
   {
     title: "Form S-02",
