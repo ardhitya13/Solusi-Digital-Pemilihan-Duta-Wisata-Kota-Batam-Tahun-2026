@@ -54,6 +54,7 @@ export default function PartnershipEditor({ partners, onChange }: PartnershipEdi
         id: `partner-${Date.now()}`,
         alt: "",
         src: "",
+        url: "",
       },
     ]);
   };
@@ -191,6 +192,35 @@ export default function PartnershipEditor({ partners, onChange }: PartnershipEdi
                   className="w-full px-4 py-3 rounded-xl text-sm outline-none"
                   style={inputStyle}
                 />
+                <div className="mt-4">
+                  <FieldLabel>URL Partner / Sponsor (Opsional)</FieldLabel>
+                  <input
+                    type="url"
+                    value={partner.url ?? ""}
+                    onChange={(event) => updatePartner(index, { url: event.target.value })}
+                    placeholder="https://..."
+                    className="w-full px-4 py-3 rounded-xl text-sm outline-none"
+                    style={inputStyle}
+                  />
+                  <p className="text-xs mt-2" style={{ color: "#9CA3AF", fontFamily: "var(--font-poppins)" }}>
+                    Kosongkan apabila sponsor tidak memiliki tautan.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removePartner(index)}
+                  className="mt-4 inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs"
+                  style={{
+                    background: "rgba(248,113,113,0.08)",
+                    border: "1px solid rgba(248,113,113,0.28)",
+                    color: "#f87171",
+                    fontFamily: "var(--font-poppins)",
+                    cursor: "pointer",
+                  }}
+                >
+                  <Trash2 size={13} />
+                  Hapus Partner
+                </button>
               </div>
             </div>
           </div>

@@ -26,6 +26,7 @@ export type LandingPartnerItem = {
   id: string;
   src: string;
   alt: string;
+  url?: string;
 };
 
 export type LandingPageContent = {
@@ -279,12 +280,12 @@ export const defaultLandingPageContent: LandingPageContent = {
     sectionLabel: "Partnership",
     sectionTitle: "SPONSOR & MITRA RESMI",
     partners: [
-      { id: "logo-site", src: "/logo1.png", alt: "Duta Wisata Batam" },
-      { id: "batam", src: "/partners/dinas_kebudayaan.png", alt: "Dinas Pariwisata Kota Batam" },
-      { id: "vbi", src: "/partners/vbi.png", alt: "Visit Batam Indonesia" },
-      { id: "bbi", src: "/partners/bbi.png", alt: "Bangga Buatan Indonesia" },
-      { id: "wonderful-indonesia", src: "/partners/wonderful.png", alt: "Wonderful Indonesia" },
-      { id: "kementrian-pariwisata", src: "/partners/kemenpar.png", alt: "Kementrian Pariwisata" },
+      { id: "logo-site", src: "/logo1.png", alt: "Duta Wisata Batam", url: "" },
+      { id: "batam", src: "/partners/dinas_kebudayaan.png", alt: "Dinas Pariwisata Kota Batam", url: "" },
+      { id: "vbi", src: "/partners/vbi.png", alt: "Visit Batam Indonesia", url: "" },
+      { id: "bbi", src: "/partners/bbi.png", alt: "Bangga Buatan Indonesia", url: "" },
+      { id: "wonderful-indonesia", src: "/partners/wonderful.png", alt: "Wonderful Indonesia", url: "" },
+      { id: "kementrian-pariwisata", src: "/partners/kemenpar.png", alt: "Kementrian Pariwisata", url: "" },
     ],
   },
 };

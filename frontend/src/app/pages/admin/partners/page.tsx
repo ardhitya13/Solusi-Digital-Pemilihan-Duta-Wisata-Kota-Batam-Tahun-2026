@@ -24,6 +24,23 @@ export default function AdminPartnersPage() {
   }, [landingPageContent]);
 
   const handleSave = async () => {
+    const invalidUrl = partners.find((item) => {
+      const rawUrl = (item.url ?? "").trim();
+      if (!rawUrl) return false;
+
+      try {
+        const parsed = new URL(rawUrl);
+        return parsed.protocol !== "http:" && parsed.protocol !== "https:";
+      } catch {
+        return true;
+      }
+    });
+
+    if (invalidUrl) {
+      setSaveMessage("URL partner harus berupa URL HTTP atau HTTPS yang valid.");
+      return;
+    }
+
     const token = getParticipantAuthSession()?.token;
     if (!token) {
       setSaveMessage("Sesi login tidak ditemukan.");
@@ -40,10 +57,12 @@ export default function AdminPartnersPage() {
               .map((item, index) => {
                 const src = item.src.trim();
                 const alt = item.alt.trim();
+                const url = (item.url ?? "").trim();
                 return {
                   id: item.id || `partner-${index + 1}`,
                   src,
                   alt: alt || `Partner ${index + 1}`,
+                  url,
                 };
               })
               .filter((item) => item.src !== ""),

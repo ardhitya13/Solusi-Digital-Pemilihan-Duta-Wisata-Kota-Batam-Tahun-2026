@@ -59,14 +59,27 @@ export default function SponsorSection() {
           <div className="sponsor-track">
             {loopedLogos.map((item, index) => (
               <div key={`${item.id}-${index}`} className="sponsor-item">
-                <Image
-                  src={item.src}
-                  alt={item.alt}
-                  width={260}
-                  height={110}
-                  className="h-17.5 sm:h-20 md:h-23 w-auto object-contain"
-                  priority={index < 3}
-                />
+                {item.url ? (
+                  <a href={item.url} target="_blank" rel="noopener noreferrer" style={{ cursor: "pointer" }}>
+                    <Image
+                      src={item.src}
+                      alt={item.alt}
+                      width={260}
+                      height={110}
+                      className="h-17.5 sm:h-20 md:h-23 w-auto object-contain"
+                      priority={index < 3}
+                    />
+                  </a>
+                ) : (
+                  <Image
+                    src={item.src}
+                    alt={item.alt}
+                    width={260}
+                    height={110}
+                    className="h-17.5 sm:h-20 md:h-23 w-auto object-contain"
+                    priority={index < 3}
+                  />
+                )}
               </div>
             ))}
           </div>

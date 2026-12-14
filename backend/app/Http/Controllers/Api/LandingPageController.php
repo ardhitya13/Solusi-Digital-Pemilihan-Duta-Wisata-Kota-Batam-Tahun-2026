@@ -152,6 +152,7 @@ class LandingPageController extends Controller
             'partnership.partners.*.id' => ['required', 'string'],
             'partnership.partners.*.src' => ['required', 'string'],
             'partnership.partners.*.alt' => ['required', 'string'],
+            'partnership.partners.*.url' => ['nullable', 'url:http,https', 'max:2048'],
         ]);
 
         if ($validator->fails()) {
@@ -495,6 +496,7 @@ class LandingPageController extends Controller
 
             $src = $this->toText($item['src'] ?? null);
             $alt = $this->toText($item['alt'] ?? null);
+            $url = $this->toNullableUrl($item['url'] ?? null);
 
             if ($src === '' && $alt === '') {
                 continue;
@@ -504,6 +506,7 @@ class LandingPageController extends Controller
                 'id' => $this->toText($item['id'] ?? null, 'partner-'.($index + 1)),
                 'src' => $src,
                 'alt' => $alt,
+                'url' => $url,
             ];
         }
 
@@ -524,5 +527,12 @@ class LandingPageController extends Controller
         $text = is_string($value) ? trim($value) : '';
 
         return $text !== '' ? $text : $default;
+    }
+
+    private function toNullableUrl(mixed $value): ?string
+    {
+        $url = is_string($value) ? trim($value) : '';
+
+        return $url !== '' ? $url : null;
     }
 }
