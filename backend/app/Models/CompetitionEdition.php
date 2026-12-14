@@ -11,7 +11,7 @@ class CompetitionEdition extends Model
 
     protected function casts(): array
     {
-        return ['year' => 'integer', 'is_active' => 'boolean', 'registration_start_at' => 'datetime', 'registration_end_at' => 'datetime', 'registration_reopened_at' => 'datetime'];
+        return ['year' => 'integer', 'is_active' => 'boolean', 'registration_start_at' => 'datetime', 'registration_end_at' => 'datetime', 'registration_reopened_at' => 'datetime', 'assessment_version' => 'integer', 'assessment_locked_at' => 'datetime', 'assessment_weights_saved_at' => 'datetime'];
     }
 
     public function registrations(): HasMany

@@ -402,6 +402,7 @@ export type UpdateVoteCandidateResponse = {
 };
 
 export type UpdateJuryWinnersPayload = Partial<{
+  auto_from_recap: boolean;
   judge_encik_display_mode: "name_only" | "name_with_score";
   judge_puan_display_mode: "name_only" | "name_with_score";
   judge_encik_winners: Array<Record<string, unknown>>;

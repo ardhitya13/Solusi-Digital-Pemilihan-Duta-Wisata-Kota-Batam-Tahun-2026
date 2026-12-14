@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\SiteSettingController;
 use App\Http\Controllers\Api\UserManagementController;
 use App\Http\Controllers\Api\CompetitionEditionController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\AssessmentConfigurationController;
 
 /**
  * Kelompok endpoint autentikasi utama.
@@ -73,6 +74,14 @@ Route::prefix('participant')->middleware(['jwt.auth', 'role:participant'])->grou
  * Mencakup manajemen konten, user internal, seleksi peserta, vote, scoring, export, dan resource.
  */
 Route::prefix('super-admin')->middleware(['jwt.auth', 'role:super_admin,admin'])->group(function (): void {
+    Route::prefix('assessment/editions/{edition}')->whereNumber('edition')->group(function (): void {
+        Route::get('/', [AssessmentConfigurationController::class, 'show']);
+        Route::get('/winners-preview', [AssessmentConfigurationController::class, 'winnersPreview']);
+        Route::put('/weights', [AssessmentConfigurationController::class, 'weights']);
+        Route::put('/stages/{stage}/criteria', [AssessmentConfigurationController::class, 'criteria']);
+        Route::put('/stages/{stage}/schedule', [AssessmentConfigurationController::class, 'schedule']);
+        Route::put('/stages/{stage}/assignments', [AssessmentConfigurationController::class, 'assignments']);
+    });
     Route::get('/news', [NewsController::class, 'index']);
     Route::post('/news', [NewsController::class, 'store']);
     Route::patch('/news/{id}', [NewsController::class, 'update']);
@@ -120,6 +129,7 @@ Route::prefix('super-admin')->middleware(['jwt.auth', 'role:super_admin,admin'])
  * Mencakup daftar peserta, catatan, skor, dan rekap skor.
  */
 Route::prefix('judge')->middleware(['jwt.auth', 'role:judge,admin,super_admin'])->group(function (): void {
+    Route::get('/assessment/editions/{edition}', [AssessmentConfigurationController::class, 'show'])->whereNumber('edition');
     Route::get('/participants', [JudgeParticipantController::class, 'index']);
     Route::get('/notes', [JudgeNoteController::class, 'index']);
     Route::get('/scores', [JudgeScoreController::class, 'index']);

@@ -63,9 +63,20 @@ class JudgeScoreController extends Controller
     {
         $scoreMap = is_array($score->score) ? $score->score : [];
         $breakdown = $this->buildScoreBreakdown((string) $score->stage, $scoreMap);
+        $direct = $score->formula_version === \App\Services\Assessment\AssessmentRules::FORMULA;
+        if ($direct) {
+            $breakdown = $score->details->map(fn ($detail) => [
+                'key' => $detail->criterion_key, 'name' => $detail->criterion_name_snapshot,
+                'weight' => $detail->criterion_weight, 'value' => $detail->criterion_value,
+                'weighted' => $detail->weighted_value,
+            ])->all();
+        }
 
         return [
             'id' => $score->id,
+            'formula_version' => $score->formula_version ?? 'legacy',
+            'config_version' => $direct ? $score->config_version : null,
+            'revision_version' => $direct ? DB::table('judge_score_revisions')->where('judge_score_id', $score->id)->count() : null,
             'participant_id' => $score->participant_id,
             'participant_name' => $score->participant_name,
             'judge_user_id' => $score->judge_user_id,
@@ -290,6 +301,10 @@ class JudgeScoreController extends Controller
             ? CompetitionEdition::query()->find((int) $request->input('edition_id'))
             : CompetitionEdition::active();
         if (! $edition) return response()->json(['message' => 'Edisi lomba aktif tidak ditemukan.'], 422);
+        if ($edition->assessment_formula === \App\Services\Assessment\AssessmentRules::FORMULA) {
+            $record = app(\App\Services\Assessment\AssessmentSubmission::class)->submit($edition->id, $authUser, app(\App\Services\Assessment\AssessmentJson::class)->payload($request));
+            return response()->json(['message' => 'Nilai juri berhasil disimpan.', 'data' => $this->toPayload($record->load('judge:id,name'))], 201);
+        }
 
         $validator = Validator::make($request->all(), [
             'edition_id' => ['nullable', 'integer', 'exists:competition_editions,id'],
@@ -415,6 +430,10 @@ class JudgeScoreController extends Controller
         $authUser = $request->attributes->get('auth_user');
         $record = JudgeScore::query()->find($id);
         if (! $record) return response()->json(['message' => 'Nilai tidak ditemukan.'], 404);
+        if ($record->formula_version === \App\Services\Assessment\AssessmentRules::FORMULA) {
+            $record = app(\App\Services\Assessment\AssessmentSubmission::class)->correct($record, $authUser, app(\App\Services\Assessment\AssessmentJson::class)->payload($request));
+            return response()->json(['message' => 'Nilai berhasil dikoreksi dengan riwayat.', 'data' => $this->toPayload($record->load('judge:id,name'))]);
+        }
 
         $validator = Validator::make($request->all(), [
             'score' => ['required', 'array', 'min:1'],

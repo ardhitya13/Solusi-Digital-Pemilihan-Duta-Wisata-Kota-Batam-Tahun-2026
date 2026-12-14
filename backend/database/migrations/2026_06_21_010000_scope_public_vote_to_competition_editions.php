@@ -26,13 +26,15 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('public_vote_candidate_settings', function (Blueprint $table): void {
+            $table->dropForeign(['edition_id']);
             $table->dropUnique('public_vote_candidates_edition_participant_unique');
-            $table->dropConstrainedForeignId('edition_id');
+            $table->dropColumn('edition_id');
             $table->unique('participant_user_id');
         });
         Schema::table('public_vote_settings', function (Blueprint $table): void {
+            $table->dropForeign(['edition_id']);
             $table->dropUnique('public_vote_settings_edition_unique');
-            $table->dropConstrainedForeignId('edition_id');
+            $table->dropColumn('edition_id');
         });
     }
 };

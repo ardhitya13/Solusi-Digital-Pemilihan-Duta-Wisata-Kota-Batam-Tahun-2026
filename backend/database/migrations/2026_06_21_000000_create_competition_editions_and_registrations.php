@@ -115,13 +115,15 @@ return new class extends Migration
     {
         Schema::table('judge_notes', fn (Blueprint $table) => $table->dropConstrainedForeignId('edition_id'));
         Schema::table('judge_scores', function (Blueprint $table): void {
+            $table->dropForeign(['edition_id']);
             $table->dropUnique('judge_scores_edition_unique_submission');
-            $table->dropConstrainedForeignId('edition_id');
+            $table->dropColumn('edition_id');
             $table->unique(['participant_id', 'judge_user_id', 'stage', 'score_type'], 'judge_scores_unique_submission');
         });
         Schema::table('participant_documents', function (Blueprint $table): void {
+            $table->dropForeign(['edition_id']);
             $table->dropUnique('participant_documents_edition_user_key_unique');
-            $table->dropConstrainedForeignId('edition_id');
+            $table->dropColumn('edition_id');
             $table->unique(['user_id', 'document_key']);
         });
         Schema::dropIfExists('participant_registrations');

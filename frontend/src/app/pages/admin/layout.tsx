@@ -40,6 +40,7 @@ const adminNavItems = [
       { label: "Pusat Dokumen Peserta", href: "/pages/admin/participant-resources", icon: <BookOpen size={14} /> },
     ],
   },
+  { label: "Konfigurasi Penilaian", href: "/pages/admin/assessment-config", icon: <Settings size={16} /> },
   {
     label: "Vote",
     icon: <Vote size={16} />,
@@ -53,7 +54,7 @@ const adminNavItems = [
     icon: <Newspaper size={16} />,
     children: [
       { label: "Branding & Identitas", href: "/pages/admin/branding", icon: <ShieldCheck size={14} /> },
-      { label: "Landing Page", href: "/pages/admin/landing-page", icon: <BookOpen size={14} /> },
+      { label: "Halaman Utama", href: "/pages/admin/landing-page", icon: <BookOpen size={14} /> },
       { label: "Berita", href: "/pages/admin/news", icon: <Newspaper size={14} /> },
       { label: "Partner/Sponsor", href: "/pages/admin/partners", icon: <Users size={14} /> },
       { label: "FAQ", href: "/pages/admin/faq", icon: <Newspaper size={14} /> },

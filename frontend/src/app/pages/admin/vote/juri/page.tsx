@@ -15,6 +15,8 @@ import { getParticipantSelectionStage } from "../../../../../data/mockData";
 import { resolveApiAssetUrl, getReadableApiError } from "../../../../../lib/api";
 import { getParticipantAuthSession } from "../../../../../lib/auth-storage";
 import { fetchJudgeScoreRecap, updateJudgeScoreAdjustment } from "../../../../../lib/judge-score-recap-api";
+import { apiRequest, ApiError } from "../../../../../lib/api";
+import { fetchEditions } from "../../../../../lib/competition-edition-api";
 import { updateJuryWinners } from "../../../../../lib/auth-api";
 
 type RankValue = 1 | 2 | 3;
@@ -37,7 +39,9 @@ type RecapRow = {
   final_score_base: number;
   admin_score_adjustment: number;
   admin_score_adjustment_note: string | null;
+  final_complete?: boolean;
 };
+type DirectWinnerRow = { participant_id: string; participant_name: string; participant_number: string | null; gender: "Encik" | "Puan"; final_score: string | null };
 
 function parseParticipantUserId(participantId: string): number | null {
   const raw = participantId.replace(/^P_API_/i, "").trim();
@@ -140,6 +144,7 @@ export default function AdminVoteJuryPage() {
       judge_puan_display_mode: "name_only" | "name_with_score";
       judge_encik_winners: typeof draftEncikWinners;
       judge_puan_winners: typeof draftPuanWinners;
+      auto_from_recap: boolean;
     }>,
     successMessage?: string
   ) => {
@@ -155,6 +160,7 @@ export default function AdminVoteJuryPage() {
       judge_puan_display_mode: overrides?.judge_puan_display_mode ?? judgePuanDisplayMode,
       judge_encik_winners: overrides?.judge_encik_winners ?? draftEncikWinners,
       judge_puan_winners: overrides?.judge_puan_winners ?? draftPuanWinners,
+      auto_from_recap: overrides?.auto_from_recap ?? false,
     } as const;
 
     try {
@@ -212,6 +218,9 @@ export default function AdminVoteJuryPage() {
   );
 
   const [recapRows, setRecapRows] = useState<RecapRow[]>([]);
+  const [directRanking, setDirectRanking] = useState<{encik: DirectWinnerRow[]; puan: DirectWinnerRow[]} | null>(null);
+  const [directStatus, setDirectStatus] = useState<{ready: boolean; incomplete: number; ties: number; candidates: number} | null>(null);
+  const [isDirect, setIsDirect] = useState(false);
   const [adjustParticipantId, setAdjustParticipantId] = useState("");
   const [adjustmentValue, setAdjustmentValue] = useState("0");
   const [adjustmentNote, setAdjustmentNote] = useState("");
@@ -227,6 +236,16 @@ export default function AdminVoteJuryPage() {
         setError("");
         const recap = await fetchJudgeScoreRecap(token, { force: true, maxAgeMs: 0 });
         if (cancelled) return;
+        const direct = recap.meta.formula_version === "direct_v1";
+        setIsDirect(direct);
+        if (direct) {
+          const active = (await fetchEditions(token)).data.find((item) => item.is_active);
+          if (!active) throw new Error("Edisi aktif tidak tersedia.");
+          const preview = await apiRequest<{data: {ready: boolean; incomplete: unknown[]; ties_at_winner_slots: Record<string, unknown>; ranking_encik: DirectWinnerRow[]; ranking_puan: DirectWinnerRow[]}}>(`/super-admin/assessment/editions/${active.id}/winners-preview`, {token});
+          if (cancelled) return;
+          setDirectRanking({encik: preview.data.ranking_encik, puan: preview.data.ranking_puan});
+          setDirectStatus({ready: preview.data.ready, incomplete: preview.data.incomplete.length, ties: Object.keys(preview.data.ties_at_winner_slots).length, candidates: preview.data.ranking_encik.length + preview.data.ranking_puan.length});
+        } else { setDirectRanking(null); setDirectStatus(null); }
 
         setRecapRows(
           recap.data.map((row) => ({
@@ -237,6 +256,7 @@ export default function AdminVoteJuryPage() {
             final_score_base: Number(row.final_score_base ?? row.final_score ?? 0),
             admin_score_adjustment: Number(row.admin_score_adjustment ?? 0),
             admin_score_adjustment_note: row.admin_score_adjustment_note ?? null,
+            final_complete: row.final_complete,
           }))
         );
       } catch (err) {
@@ -253,10 +273,16 @@ export default function AdminVoteJuryPage() {
   }, [token]);
 
   const computedRanking = useMemo<RankedCandidate[]>(() => {
+    if (isDirect && directRanking) return [...directRanking.encik, ...directRanking.puan].map((row) => {
+      const participant = participantList.find((item) => item.id === row.participant_id);
+      const vote = voteCandidateByParticipantId.get(row.participant_id);
+      return {participantId: row.participant_id, number: row.participant_number ?? participant?.number ?? "", name: getDisplayName(row.gender, row.participant_name), gender: row.gender,
+        photo: vote?.photo || participant?.photo || "/default-avatar.svg", instagramHandle: vote?.instagramHandle || participant?.instagram || "@-", totalScore: Number(row.final_score ?? 0)};
+    });
     const byParticipantId = new Map(recapRows.map((row) => [row.participant_id, row] as const));
     const byNumber = new Map(recapRows.map((row) => [row.participant_number, row] as const));
 
-    return finalCandidates
+    const candidates = finalCandidates
       .map((participant) => {
         const recap = byParticipantId.get(participant.id) ?? byNumber.get(participant.number);
         const totalScore = Math.round(((recap?.final_score ?? recap?.grand_final_average ?? 0) as number) * 100) / 100;
@@ -275,9 +301,9 @@ export default function AdminVoteJuryPage() {
           totalScore,
         } satisfies RankedCandidate;
       })
-      .filter((item) => item.totalScore > 0)
-      .sort((a, b) => b.totalScore - a.totalScore);
-  }, [finalCandidates, recapRows, voteCandidateByParticipantId]);
+      .filter((item) => item.totalScore > 0);
+    return candidates.sort((a, b) => b.totalScore - a.totalScore);
+  }, [finalCandidates, participantList, recapRows, voteCandidateByParticipantId, directRanking, isDirect]);
 
   const computedScoreMap = useMemo(
     () => new Map(computedRanking.map((item) => [item.participantId, item.totalScore] as const)),
@@ -314,18 +340,41 @@ export default function AdminVoteJuryPage() {
     voteCandidateByParticipantId.get(participantId)?.instagramHandle || fallback || "@-";
 
   const applyAutoWinners = async () => {
+    const active = (await fetchEditions(token)).data.find((item) => item.is_active);
+    let encikRanking = computedEncikRanking;
+    let puanRanking = computedPuanRanking;
+    if (active) {
+      const preview = await apiRequest<{ data: { ready: boolean; incomplete: unknown[]; ties_at_winner_slots: Record<string, unknown>; ranking_encik: Array<{ participant_id: string }>; ranking_puan: Array<{ participant_id: string }> } }>(`/super-admin/assessment/editions/${active.id}/winners-preview`, { token }).catch((reason) => {
+        if (reason instanceof ApiError && reason.status === 409) return null;
+        setError(getReadableApiError(reason));
+        return "failed" as const;
+      });
+      if (preview === "failed") return;
+      if (preview) {
+        if (!preview.data.ready) { setError("Nilai akhir belum lengkap atau ada seri pada posisi juara. Keputusan manual admin diperlukan."); return; }
+        encikRanking = preview.data.ranking_encik.map((row) => computedEncikRanking.find((item) => item.participantId === row.participant_id)).filter((item): item is RankedCandidate => Boolean(item));
+        puanRanking = preview.data.ranking_puan.map((row) => computedPuanRanking.find((item) => item.participantId === row.participant_id)).filter((item): item is RankedCandidate => Boolean(item));
+      }
+    }
     const nextEncik = mergeAutoWinners(
       draftEncikWinners.map((w) => ({ rank: w.rank as RankValue, participantId: w.participantId })),
-      computedEncikRanking,
+      encikRanking,
       "Encik"
     );
     const nextPuan = mergeAutoWinners(
       draftPuanWinners.map((w) => ({ rank: w.rank as RankValue, participantId: w.participantId })),
-      computedPuanRanking,
+      puanRanking,
       "Puan"
     );
 
     const buildWinner = (rank: RankValue, participantId: string, group: "Encik" | "Puan") => {
+      if (isDirect) {
+        const ranked = computedRanking.find((item) => item.participantId === participantId && item.gender === group);
+        if (!ranked) return null;
+        return { id: `jw-${group.toLowerCase()}-${rank}`, participantId: ranked.participantId, number: ranked.number,
+          name: ranked.name, gender: group, photo: ranked.photo, instagramHandle: ranked.instagramHandle,
+          totalScore: ranked.totalScore, rank };
+      }
       const source = group === "Encik" ? finalEncikCandidates : finalPuanCandidates;
       const participant = source.find((item) => item.id === participantId);
       if (!participant) return null;
@@ -349,20 +398,21 @@ export default function AdminVoteJuryPage() {
       .map((item) => buildWinner(item.rank, item.participantId, "Puan"))
       .filter(Boolean) as typeof draftPuanWinners;
 
+    const saved = await persistJurySettings(
+      {
+        judge_encik_winners: nextEncikWinners,
+        judge_puan_winners: nextPuanWinners,
+        auto_from_recap: Boolean(active),
+      },
+      "Auto-fill diterapkan dan disimpan ke database."
+    );
+    if (!saved) return;
     setDraftEncikWinners(nextEncikWinners);
     setDraftPuanWinners(nextPuanWinners);
-    // Auto-fill sekarang langsung commit, supaya tab publik langsung kebaca.
     setJudgeEncikWinnerList(nextEncikWinners);
     setJudgePuanWinnerList(nextPuanWinners);
     setJudgeWinnerList(
       [...nextEncikWinners, ...nextPuanWinners].sort((a, b) => b.totalScore - a.totalScore).slice(0, 3)
-    );
-    await persistJurySettings(
-      {
-        judge_encik_winners: nextEncikWinners,
-        judge_puan_winners: nextPuanWinners,
-      },
-      "Auto-fill diterapkan dan disimpan ke database."
     );
   };
 
@@ -761,14 +811,15 @@ export default function AdminVoteJuryPage() {
               <option value="name_only">Landing Puan: Nama saja</option>
               <option value="name_with_score">Landing Puan: Nama + Nilai</option>
             </select>
-            <GoldButton variant="primary" size="sm" onClick={applyAutoWinners} disabled={saving || loading}>
+            <GoldButton variant="primary" size="sm" onClick={applyAutoWinners} disabled={saving || loading || (isDirect && directStatus?.ready !== true)}>
               <Trophy size={14} /> Isi Juara Otomatis
             </GoldButton>
           </div>
         </div>
         <p className="text-xs mt-2" style={{ color: "#9CA3AF", fontFamily: "var(--font-poppins)" }}>
-          Otomatis diambil dari nilai resmi Grand Final di database. Auto-fill hanya mengisi slot kosong, tidak menghapus manual.
+          {isDirect ? "Otomatis memakai nilai akhir setelah penyesuaian dari rekap backend." : "Otomatis diambil dari nilai resmi Grand Final di database."} Auto-fill hanya mengisi slot kosong, tidak menghapus manual.
         </p>
+        {isDirect && directStatus && !directStatus.ready && <p role="alert" className="text-xs mt-2 text-[var(--gold-1)]">{directStatus.candidates === 0 && directStatus.incomplete === 0 ? "Belum ada finalis eligible untuk penetapan otomatis." : `Nilai akhir belum lengkap (${directStatus.incomplete} peserta) atau terdapat seri (${directStatus.ties} kategori).`} Penetapan otomatis ditahan; keputusan manual tetap tersedia.</p>}
         {loading ? <p className="text-xs mt-2" style={{ color: "#BDBDBD" }}>Memuat rekap nilai...</p> : null}
         {error ? <p className="text-xs mt-2" style={{ color: "#ef4444" }}>{error}</p> : null}
       </GoldCard>

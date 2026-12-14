@@ -11,6 +11,7 @@
   --gold-1: #f5d06f;
   --gold-2: #c8a24d;
   --gold-3: #8c6a1c;
+  --dashboard-gold: #d4af37;
   --champagne-top: #e6d2a8;
   --champagne-mid: #c6a46c;
   --champagne-bottom: #b8862f;
@@ -373,5 +374,102 @@ body.hide-scrollbar::-webkit-scrollbar {
   .news-reader-content video {
     min-height: 200px;
   }
+}
+
+/* Controls used by the assessment screens follow the existing dashboard form palette. */
+.assessment-control {
+  background: #111;
+  border: 1px solid color-mix(in srgb, var(--dashboard-gold) 25%, transparent);
+  border-radius: 0.75rem;
+  color: #f5e6c8;
+  font-family: var(--font-poppins);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  padding: 0.625rem 1rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.assessment-control:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--dashboard-gold) 35%, transparent);
+}
+
+.assessment-control:focus-visible {
+  border-color: var(--gold-1);
+  outline: 2px solid var(--gold-1);
+  outline-offset: 2px;
+}
+
+.assessment-control:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.assessment-control::placeholder { color: #888; }
+.assessment-control option { background: #111; color: #f5e6c8; }
+.assessment-control[type="number"] { color-scheme: dark; }
+.assessment-control[type="datetime-local"] { color-scheme: dark; }
+
+.assessment-field-label {
+  color: var(--dashboard-gold);
+  display: block;
+  font-family: var(--font-poppins), Arial, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.assessment-page-title {
+  color: var(--dashboard-gold);
+  font-family: var(--font-cinzel), serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.assessment-section-title { color: var(--dashboard-gold); font-weight: 600; }
+
+.assessment-focus:focus-visible {
+  outline: 2px solid var(--gold-1);
+  outline-offset: 2px;
+}
+
+.assessment-modal-panel {
+  background: #171717;
+  border: 1px solid color-mix(in srgb, var(--gold-2) 35%, transparent);
+  border-radius: 1rem;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.assessment-modal-title {
+  color: #f5e6c8;
+  font-family: var(--font-cinzel), serif;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.assessment-modal-copy {
+  color: #bdbdbd;
+  font-family: var(--font-poppins), Arial, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.assessment-notice {
+  background: color-mix(in srgb, var(--dashboard-gold) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dashboard-gold) 30%, transparent);
+  border-radius: 0.75rem;
+  color: var(--gold-1);
+  font-family: var(--font-poppins), Arial, sans-serif;
+  font-size: 0.875rem;
+  padding: 0.75rem 1rem;
+}
+
+.assessment-table th { color: #a3a3a3; font-weight: 600; }
+.assessment-table tbody tr { border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+
+/* Matches compact actions in the existing Data Juri and FAQ menus. */
+.assessment-compact-button {
+  font-size: 0.75rem !important;
+  padding: 0.5rem 0.75rem !important;
 }
 

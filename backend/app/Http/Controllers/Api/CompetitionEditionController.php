@@ -76,6 +76,7 @@ class CompetitionEditionController extends Controller
         if ($validator->fails()) return response()->json(['message' => 'Validasi gagal.', 'errors' => $validator->errors()], 422);
         $data = $validator->validated();
         $year = (int) $data['year'];
+        $edition = DB::transaction(function () use ($data, $year): CompetitionEdition {
         $edition = CompetitionEdition::query()->create([
             'year' => $year,
             'name' => $data['name'] ?? "Pemilihan Duta Wisata Kota Batam {$year}",
@@ -83,6 +84,10 @@ class CompetitionEditionController extends Controller
             'registration_start_at' => $data['registration_start_at'] ?? null,
             'registration_end_at' => $data['registration_end_at'] ?? null,
         ]);
+        $edition->forceFill(['assessment_formula' => \App\Services\Assessment\AssessmentRules::FORMULA])->save();
+        app(\App\Services\Assessment\AssessmentConfiguration::class)->initialize($edition);
+        return $edition;
+        });
         return response()->json(['message' => 'Edisi berhasil dibuat.', 'data' => $this->payload($edition, true)], 201);
     }
 
@@ -109,12 +114,24 @@ class CompetitionEditionController extends Controller
         return response()->json(['message' => 'Pengaturan edisi berhasil disimpan.', 'data' => $this->payload($edition->fresh(), true)]);
     }
 
-    public function destroy(int $id): JsonResponse
+    public function destroy(Request $request, int $id): JsonResponse
     {
-        $edition = CompetitionEdition::query()->findOrFail($id);
+        // Read the raw JSON value: Laravel's TrimStrings middleware would otherwise
+        // turn a trailing-space mismatch into a valid confirmation.
+        $body = json_decode($request->getContent(), true);
+        if (! is_array($body) || ($body['confirmation'] ?? null) !== 'ya saya yakin') {
+            return response()->json(['message' => 'Ketik persis "ya saya yakin" untuk menghapus edisi.'], 422);
+        }
+        return DB::transaction(function () use ($id): JsonResponse {
+        $edition = CompetitionEdition::query()->lockForUpdate()->findOrFail($id);
 
         if ($edition->is_active) {
             return response()->json(['message' => 'Edisi aktif tidak dapat dihapus. Jadikan edisi lain aktif terlebih dahulu.'], 422);
+        }
+
+        $history = app(\App\Services\Assessment\AssessmentHistory::class);
+        if ($history->editionHasHistory($id)) {
+            return response()->json(['message' => 'Edisi memiliki data pendaftaran atau histori penilaian dan tidak dapat dihapus. Arsipkan edisi untuk mempertahankan histori.'], 409);
         }
 
         // Dokumen peserta adalah aset milik akun peserta. Lepaskan dari edisi
@@ -123,9 +140,11 @@ class CompetitionEditionController extends Controller
             ->where('edition_id', $edition->id)
             ->update(['edition_id' => null]);
 
+        $history->removeEmptyDraftConfiguration($id);
         $edition->delete();
 
-        return response()->json(['message' => 'Edisi dan seluruh data pendaftaran yang terkait berhasil dihapus. Akun peserta tetap dipertahankan.']);
+        return response()->json(['message' => 'Edisi kosong berhasil dihapus. Akun dan biodata peserta tetap dipertahankan.']);
+        });
     }
 
     public function registrations(Request $request, int $id): JsonResponse

@@ -134,6 +134,7 @@ class PublicVoteAdminController extends Controller
     public function updateJuryWinners(Request $request): JsonResponse
     {
         $validator = Validator::make($request->all(), [
+            'auto_from_recap' => ['sometimes', 'boolean'],
             'judge_encik_display_mode' => ['sometimes', 'required', 'in:name_only,name_with_score'],
             'judge_puan_display_mode' => ['sometimes', 'required', 'in:name_only,name_with_score'],
             // allow empty array [] so admin can clear winners/pairs without 422
@@ -190,6 +191,12 @@ class PublicVoteAdminController extends Controller
 
         $edition = CompetitionEdition::active();
         if (! $edition) return response()->json(['message' => 'Edisi lomba aktif tidak ditemukan.'], 422);
+        if ($edition->assessment_formula === \App\Services\Assessment\AssessmentRules::FORMULA && $request->boolean('auto_from_recap')) {
+            $preview = app(\App\Services\Assessment\AssessmentWinners::class)->preview($edition);
+            if (! $preview['ready']) {
+                return response()->json(['message' => 'Nilai akhir belum lengkap atau ada seri posisi juara; tetapkan manual setelah ditinjau.', 'data' => $preview], 409);
+            }
+        }
         $setting = PublicVoteSetting::query()->updateOrCreate(
             ['edition_id' => $edition->id],
             $payload

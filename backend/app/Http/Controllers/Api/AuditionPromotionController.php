@@ -229,6 +229,10 @@ class AuditionPromotionController extends Controller
 
     public function preview(): JsonResponse
     {
+        $edition = CompetitionEdition::active();
+        if ($edition?->assessment_formula === \App\Services\Assessment\AssessmentRules::FORMULA) {
+            return response()->json(['message' => 'Preview Top 20 Audisi berhasil diambil.', 'data' => app(\App\Services\Assessment\AssessmentTop20::class)->preview($edition)]);
+        }
         $candidates = $this->auditionCandidatesForPreview();
         $payload = $this->buildPreviewPayload($candidates);
 
@@ -243,6 +247,10 @@ class AuditionPromotionController extends Controller
         $authUser = request()->attributes->get('auth_user');
         $edition = CompetitionEdition::active();
         if (! $edition) return response()->json(['message' => 'Edisi lomba aktif tidak ditemukan.'], 422);
+        if ($edition->assessment_formula === \App\Services\Assessment\AssessmentRules::FORMULA) {
+            $result = app(\App\Services\Assessment\AssessmentTop20::class)->apply($edition);
+            return response()->json(['message' => 'Apply Top 20 Audisi berhasil.', 'data' => $result]);
+        }
         $now = Carbon::now();
         $candidates = $this->auditionCandidatesForApply();
         $preview = $this->buildPreviewPayload($candidates);

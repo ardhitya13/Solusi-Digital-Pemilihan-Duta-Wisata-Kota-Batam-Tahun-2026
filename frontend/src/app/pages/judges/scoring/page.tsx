@@ -5,8 +5,11 @@ import Image from "next/image";
 import { AlertCircle, CheckCircle, Lock, NotebookPen, Send, Star } from "lucide-react";
 import GoldCard from "../../../../components/dashboard/GoldCard";
 import { GoldButton } from "../../../../components/ui/GoldButton";
+import ActionModal from "../../../../components/ui/ActionModal";
+import StatusToast from "../../../../components/ui/StatusToast";
 import { useApp } from "../../../../context/AppContext";
-import { getReadableApiError, resolveApiAssetUrl } from "../../../../lib/api";
+import { apiRequest, getReadableApiError, resolveApiAssetUrl } from "../../../../lib/api";
+import type { AssessmentConfiguration } from "../../../../lib/assessment-config-api";
 import { getParticipantAuthSession } from "../../../../lib/auth-storage";
 import {
   fetchJudgeNotes,
@@ -165,6 +168,91 @@ function mergeJudgeOfficialScores(prev: ScoreRecord[], nextDbScores: ScoreRecord
  * Mendukung submit skor official per stage, catatan per peserta, dan sinkronisasi data backend.
  */
 export default function JudgeScoringPage() {
+  const [direct, setDirect] = useState<{ editionId: number; config: AssessmentConfiguration } | null>(null);
+  const [mode, setMode] = useState<"loading" | "legacy" | "direct" | "error">("loading");
+  useEffect(() => {
+    let live = true;
+    const token = getParticipantAuthSession()?.token;
+    if (!token) {
+      queueMicrotask(() => { if (live) setMode("error"); });
+      return () => { live = false; };
+    }
+    apiRequest<{data: {id: number} | null}>("/public/competition-edition")
+      .then(async ({data}) => {
+        if (!data) { if (live) setMode("error"); return; }
+        const response = await apiRequest<{data: AssessmentConfiguration}>(`/judge/assessment/editions/${data.id}`, {token});
+        if (!live) return;
+        if (response.data.formula_version === "direct_v1") { setDirect({editionId: data.id, config: response.data}); setMode("direct"); }
+        else setMode("legacy");
+      }).catch(() => { if (live) setMode("error"); });
+    return () => { live = false; };
+  }, []);
+  if (mode === "loading") return <div className="p-6 text-white">Memuat rubrik penilaian...</div>;
+  if (mode === "error") return <div className="p-6 text-white" role="alert">Edisi aktif atau rubrik penilaian tidak tersedia. Muat ulang setelah admin mengaktifkan edisi.</div>;
+  if (direct) return <DirectJudgeScoring editionId={direct.editionId} config={direct.config} />;
+  return <LegacyJudgeScoringPage />;
+}
+
+function DirectJudgeScoring({editionId, config}: {editionId: number; config: AssessmentConfiguration}) {
+  const {participantList} = useApp();
+  const [stageName, setStageName] = useState(config.stages[0]?.stage ?? "Audition");
+  const [participantId, setParticipantId] = useState("");
+  const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [submitted, setSubmitted] = useState<Record<string, boolean>>({});
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [confirmation, setConfirmation] = useState<{type: "switch" | "submit"; stage?: string; participant?: string} | null>(null);
+  const stageConfig = config.stages.find((item) => item.stage === stageName);
+  const participant = participantList.find((item) => item.id === participantId);
+  const scoreKey = `${stageName}|${participantId}`;
+  useEffect(() => {
+    const token = getParticipantAuthSession()?.token;
+    if (!token) return;
+    let live = true;
+    apiRequest<{data: Array<{participant_id: string; stage: string; score_type: string}>}>(`/judge/scores?edition_id=${editionId}`, {token})
+      .then(({data}) => { if (live) setSubmitted(Object.fromEntries(data.filter((item) => item.score_type === "official").map((item) => [`${item.stage}|${item.participant_id}`, true]))); })
+      .catch((reason) => { if (live) setError(getReadableApiError(reason)); });
+    return () => { live = false; };
+  }, [editionId]);
+  const valid = Boolean(stageConfig?.criteria.length && stageConfig.criteria.every((criterion) => {
+    const value = inputs[criterion.criterion_key];
+    return value !== undefined && /^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(value) && Number(value) <= Number(criterion.criterion_weight);
+  }));
+  const total = stageConfig?.criteria.reduce((sum, criterion) => sum + Number(inputs[criterion.criterion_key] || 0), 0) ?? 0;
+  const switchTo = (nextStage: string, nextParticipant: string) => {
+    if (busy) return;
+    if (Object.values(inputs).some(Boolean) || note.trim()) { setConfirmation({type: "switch", stage: nextStage, participant: nextParticipant}); return; }
+    applySwitch(nextStage, nextParticipant);
+  };
+  const applySwitch = (nextStage: string, nextParticipant: string) => {
+    setStageName(nextStage as typeof stageName); setParticipantId(nextParticipant); setInputs({}); setNote(""); setMessage(""); setError("");
+  };
+  async function submit(kind: "score" | "note") {
+    if (!participant || !stageConfig) return;
+    if (kind === "score") { if (valid && !busy) setConfirmation({type: "submit"}); return; }
+    await submitConfirmed(kind);
+  }
+  async function submitConfirmed(kind: "score" | "note") {
+    if (!participant || !stageConfig || busy) return;
+    const token = getParticipantAuthSession()?.token ?? "";
+    setBusy(true); setError(""); setMessage("");
+    try {
+      if (kind === "score") {
+        await apiRequest("/judge/scores", {method: "POST", token, body: {edition_id: editionId, participant_id: participant.id, stage: stageName, score_type: "official", config_version: stageConfig.config_version, score: inputs}});
+        setSubmitted((current) => ({...current, [scoreKey]: true})); setMessage("Nilai berhasil disubmit dan terkunci.");
+      } else {
+        await apiRequest("/judge/notes", {method: "POST", token, body: {edition_id: editionId, participant_id: participant.id, stage: stageName, config_version: stageConfig.config_version, content: note.trim()}});
+        setNote(""); setMessage("Catatan berhasil disimpan.");
+      }
+    } catch (reason) { setError(getReadableApiError(reason)); }
+    finally { setBusy(false); }
+  }
+  return <div className="space-y-5 text-white"><h1 className="assessment-page-title">Input Penilaian</h1><div className="flex flex-wrap gap-2">{config.stages.map((item) => <GoldButton className="assessment-compact-button" key={item.stage} variant={stageName === item.stage ? "primary" : "outline"} onClick={() => switchTo(item.stage, "")}>{item.stage}</GoldButton>)}</div><GoldCard><p className="mb-3 text-sm text-gray-400">{stageConfig?.assessment_mode === "notes" ? "Catatan Saja" : "Penilaian angka"} · {stageConfig?.can_submit || stageConfig?.can_write_note ? "Jadwal aktif" : "Belum tersedia untuk input"}</p><label className="assessment-field-label" htmlFor="direct-participant">Peserta</label><select id="direct-participant" value={participantId} className="assessment-control" onChange={(event) => switchTo(stageName, event.target.value)}><option value="">Pilih peserta</option>{participantList.filter((item) => stageConfig?.eligible_participant_ids.includes(item.id)).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></GoldCard>{participant && stageConfig && <GoldCard>{stageConfig.assessment_mode === "numeric" && <><h2 className="font-semibold mb-3">Rubrik {stageName}</h2><div className="space-y-3">{stageConfig.criteria.map((criterion) => <label className="assessment-field-label" key={criterion.criterion_key}>{criterion.criterion_name} ({criterion.criterion_weight}%)<input type="number" min="0" max={criterion.criterion_weight} step="0.01" placeholder={`0–${criterion.criterion_weight}`} value={inputs[criterion.criterion_key] ?? ""} disabled={!stageConfig.can_submit || submitted[scoreKey] || busy} className="block mt-1 w-32 assessment-control" onChange={(event) => setInputs((current) => ({...current, [criterion.criterion_key]: event.target.value}))} /><small className="text-gray-400">Rentang skor: 0–{criterion.criterion_weight} poin</small></label>)}</div><p className="my-3">Total sementara: {valid ? total.toFixed(2) : "Belum lengkap"}</p><GoldButton className="assessment-compact-button" disabled={!valid || !stageConfig.can_submit || submitted[scoreKey] || busy} onClick={() => void submit("score")}>{submitted[scoreKey] ? "Nilai Sudah Disubmit" : busy ? "Menyimpan..." : "Konfirmasi Submit Nilai"}</GoldButton></>}<label className="assessment-field-label mt-5">Catatan<textarea value={note} maxLength={5000} disabled={!stageConfig.can_write_note || busy} className="block w-full mt-1 assessment-control" onChange={(event) => setNote(event.target.value)} /></label><div className="mt-3"><GoldButton className="assessment-compact-button" disabled={!stageConfig.can_write_note || !note.trim() || busy} onClick={() => void submit("note")}>Simpan Catatan</GoldButton></div></GoldCard>}<StatusToast message={message} tone="success" onClose={() => setMessage("")} />{error && <p role="alert" className="text-red-400">{error}</p>}<ActionModal open={confirmation !== null} title={confirmation?.type === "switch" ? "Buang Perubahan" : "Konfirmasi Submit Nilai"} message={confirmation?.type === "switch" ? "Buang nilai atau catatan yang belum disimpan?" : `Kirim nilai ${total.toFixed(2)} untuk ${participant?.name ?? "peserta"}? Nilai terkunci setelah submit.`} confirmLabel={confirmation?.type === "switch" ? "Buang Perubahan" : "Kirim Nilai"} danger={confirmation?.type === "switch"} busy={busy} onClose={() => setConfirmation(null)} onConfirm={() => { const action = confirmation; setConfirmation(null); if (action?.type === "switch") applySwitch(action.stage ?? stageName, action.participant ?? ""); else if (action?.type === "submit") void submitConfirmed("score"); }} /></div>;
+}
+
+function LegacyJudgeScoringPage() {
   const { user, judgeList, participantList, voteCandidateList, scoreList, setScoreList } = useApp();
   const judgeInfo = judgeList.find((judge) => judge.id === user?.judgeId) ?? judgeList[0];
   const assignedStages = getJudgeAssignedStages(judgeInfo);
@@ -242,8 +330,11 @@ export default function JudgeScoringPage() {
     if (!token) return;
 
     let cancelled = false;
-    setLoadingDbScores(true);
-    setSyncError("");
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setLoadingDbScores(true);
+      setSyncError("");
+    });
 
     void fetchJudgeScores(token)
       .then((response) => {

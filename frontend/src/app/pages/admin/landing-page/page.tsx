@@ -325,10 +325,10 @@ export default function AdminLandingPageContentPage() {
     <div>
       <div className="mb-8">
         <h1 style={{ fontFamily: "var(--font-cinzel)", color: "#D4AF37", fontSize: "1.5rem", fontWeight: 700 }}>
-          Kelola Landing Page
+          Kelola Halaman Utama
         </h1>
         <p className="text-sm mt-1" style={{ color: "#BDBDBD", fontFamily: "var(--font-poppins)" }}>
-          Ubah isi konten landing page tanpa mengubah label section dan tombol sistem yang sudah tetap.
+          Ubah isi konten Halaman Utama tanpa mengubah label section dan tombol sistem yang sudah tetap.
         </p>
       </div>
 

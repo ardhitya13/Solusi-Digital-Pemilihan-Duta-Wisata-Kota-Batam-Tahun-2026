@@ -28,6 +28,7 @@ import GoldCard from "../../../../components/dashboard/GoldCard";
 import { GoldButton } from "../../../../components/ui/GoldButton";
 import { getReadableApiError } from "../../../../lib/api";
 import { getParticipantAuthSession } from "../../../../lib/auth-storage";
+import { fetchEditions, type CompetitionEdition } from "../../../../lib/competition-edition-api";
 import {
   fetchJudgeScoreRecap,
   type RecapStageJudge,
@@ -176,6 +177,7 @@ function getPdfColumnWidths(headers: string[]): number[] {
 }
 
 function JuryReportDocument(props: {
+  editionYear: number;
   stageLabel: string;
   genderLabel: GenderFilter;
   headers: string[];
@@ -187,6 +189,7 @@ function JuryReportDocument(props: {
   logoUrl?: string;
 }) {
   const {
+    editionYear,
     stageLabel,
     genderLabel,
     headers,
@@ -211,7 +214,7 @@ function JuryReportDocument(props: {
           )}
           <View style={juryPdfStyles.titleWrap}>
             <Text style={juryPdfStyles.title}>Laporan Rekap Nilai Juri</Text>
-            <Text style={juryPdfStyles.subtitle}>Pemilihan Duta Wisata Kota Batam 2026</Text>
+            <Text style={juryPdfStyles.subtitle}>Pemilihan Duta Wisata Kota Batam {editionYear}</Text>
           </View>
         </View>
         <Text style={juryPdfStyles.smallMuted}>
@@ -324,7 +327,8 @@ const criteriaLabelMap: Record<string, string> = {
 };
 
 function toXmlSafe(value: string | number) {
-  return String(value)
+  const safe = typeof value === "string" && /^[\s]*[=+@\-]/.test(value) ? `'${value}` : String(value);
+  return safe
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -332,7 +336,7 @@ function toXmlSafe(value: string | number) {
     .replace(/'/g, "&apos;");
 }
 
-function buildWorkbookXml(sheets: WorkbookSheet[]) {
+function buildWorkbookXml(sheets: WorkbookSheet[], editionYear = 2026) {
   const printedAt = new Date().toLocaleString("id-ID", {
     dateStyle: "full",
     timeStyle: "short",
@@ -340,7 +344,7 @@ function buildWorkbookXml(sheets: WorkbookSheet[]) {
   const worksheetXml = sheets
     .map((sheet) => {
       const titleRow = `<Row><Cell><Data ss:Type=\"String\">${toXmlSafe(
-        "Laporan Rekap Nilai Juri - Pemilihan Duta Wisata Kota Batam 2026"
+        `Laporan Rekap Nilai Juri - Pemilihan Duta Wisata Kota Batam ${editionYear}`
       )}</Data></Cell></Row>`;
       const metaRow = `<Row><Cell><Data ss:Type=\"String\">${toXmlSafe(
         `Sheet: ${sheet.name} | Dicetak: ${printedAt}`
@@ -407,8 +411,8 @@ function toDisplayParticipantName(
   return `${prefix} ${finalName}`.trim();
 }
 
-function normalizeParticipantCode(value: string) {
-  return value
+function normalizeParticipantCode(value?: string | null) {
+  return (value ?? "-")
     .trim()
     .replace(/[â€â€‘â€’â€“â€”âˆ’]/g, "-")
     .replace(/\s+/g, "");
@@ -467,6 +471,17 @@ export default function AdminExportPage() {
   const [pdfOrientation, setPdfOrientation] = useState<PdfOrientation>("landscape");
   const [error, setError] = useState<string | null>(null);
   const [recap, setRecap] = useState<JudgeScoreRecapResponse | null>(null);
+  const [editions, setEditions] = useState<CompetitionEdition[]>([]);
+  const [selectedEditionId, setSelectedEditionId] = useState<number | null>(null);
+
+  useEffect(() => {
+    const token = getParticipantAuthSession()?.token;
+    if (!token) return;
+    let live = true;
+    fetchEditions(token).then(({data}) => { if (live) { setEditions(data); setSelectedEditionId((current) => current ?? data.find((item) => item.is_active)?.id ?? null); } })
+      .catch((reason) => { if (live) setError(getReadableApiError(reason)); });
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     const token = getParticipantAuthSession()?.token;
@@ -484,7 +499,7 @@ export default function AdminExportPage() {
         setError(null);
         const response = await fetchJudgeScoreRecap(
           token,
-          selectedGender === "Semua" ? undefined : { gender: selectedGender }
+          { ...(selectedGender === "Semua" ? {} : { gender: selectedGender }), ...(selectedEditionId === null ? {} : {editionId: selectedEditionId}) }
         );
 
         if (!cancelled) {
@@ -507,12 +522,16 @@ export default function AdminExportPage() {
     return () => {
       cancelled = true;
     };
-  }, [selectedGender]);
+  }, [selectedGender, selectedEditionId]);
 
   const rows = useMemo(() => recap?.data ?? [], [recap]);
 
   const tableData = useMemo(() => {
     const stageRows = [...rows];
+    if (recap?.meta.formula_version === "direct_v1") {
+      if (selectedStage === "Final Result") return stageRows.filter((row) => row.final_complete);
+      return stageRows.filter((row) => row.stages?.[selectedStage]?.complete);
+    }
 
     if (selectedStage === "Audition") {
       return stageRows
@@ -535,7 +554,7 @@ export default function AdminExportPage() {
     return stageRows
       .filter((row) => row.final_score > 0)
       .sort((a, b) => b.final_score - a.final_score);
-  }, [rows, selectedStage]);
+  }, [rows, selectedStage, recap]);
 
   const completion = useMemo(() => {
     const stageScopeRows = rows.filter((row) => {
@@ -625,6 +644,28 @@ export default function AdminExportPage() {
   }, [recap, selectedStage]);
 
   const workbookSheets = useMemo<WorkbookSheet[]>(() => {
+    if (recap?.meta.formula_version === "direct_v1") {
+      const stages = ["Audition", "Pre Camp", "Camp", "Grand Final"] as const;
+      const sheets: WorkbookSheet[] = stages.map((stage) => {
+        const notesOnly = rows.some((row) => row.stages?.[stage]?.mode === "notes");
+        if (notesOnly) return { name: sheetNameMap[stage], headers: ["No Urut", "Nama", "Kategori", "Catatan Penilai", "Status"],
+          rows: rows.map((row) => { const notes = row.stages?.[stage]?.notes ?? []; return [normalizeParticipantCode(row.participant_number), toDisplayParticipantName(row.participant_name, row.gender), row.gender ?? "-", notes.map((note) => `${note.author}: ${note.content}`).join("\n"), notes.length ? "Catatan tersimpan" : "Belum ada catatan"]; }) };
+        const criteria = recap.meta.criteria?.[stage] ?? [];
+        const stageRows = rows.map((row) => {
+          const result = row.stages?.[stage];
+          return [normalizeParticipantCode(row.participant_number), toDisplayParticipantName(row.participant_name, row.gender), row.gender ?? "-",
+            ...criteria.map((criterion) => result?.criteria_average?.[criterion.criterion_key] ?? ""),
+            ...(result?.judge_scores ?? [] ).map((score) => score ?? ""), result?.average ?? "Belum lengkap"];
+        });
+        const judgeCount = Math.max(0, ...rows.map((row) => row.stages?.[stage]?.judge_scores?.length ?? 0));
+        return { name: sheetNameMap[stage], headers: ["No Urut", "Nama", "Kategori", ...criteria.map((criterion) => `${criterion.criterion_name} (${criterion.criterion_weight}%)`),
+          ...Array.from({ length: judgeCount }, (_, index) => `Juri ${index + 1}`), "Nilai Tahap / Status"], rows: stageRows };
+      });
+      sheets.push({ name: sheetNameMap["Final Result"], headers: ["No Urut", "Nama", "Kategori", ...stages, "Nilai Dasar", "Adjustment", "Hasil Akhir / Status"],
+        rows: rows.map((row) => [normalizeParticipantCode(row.participant_number), toDisplayParticipantName(row.participant_name, row.gender), row.gender ?? "-",
+          ...stages.map((stage) => row.stages?.[stage]?.mode === "notes" ? "Catatan saja" : row.stages?.[stage]?.average ?? ""), row.final_score_base ?? "", row.admin_score_adjustment ?? "0", row.final_complete ? row.final_score : "Belum lengkap"]) });
+      return sheets;
+    }
     const maxJudges = recap?.meta.max_judges;
 
     const buildStageSheet = (stage: "Audition" | "Pre Camp" | "Camp" | "Grand Final"): WorkbookSheet => {
@@ -739,7 +780,7 @@ export default function AdminExportPage() {
       ? workbookSheets.filter((sheet) => sheet.name === sheetNameMap[selectedStage])
       : workbookSheets;
 
-    const workbookXml = buildWorkbookXml(sheets);
+    const workbookXml = buildWorkbookXml(sheets, recap?.meta.edition_year ?? 2026);
     const blob = new Blob([workbookXml], {
       type: "application/vnd.ms-excel;charset=utf-8;",
     });
@@ -774,6 +815,7 @@ export default function AdminExportPage() {
 
       const blob = await pdf(
         <JuryReportDocument
+          editionYear={recap?.meta.edition_year ?? 2026}
           stageLabel={stageLabels[selectedStage]}
           genderLabel={selectedGender}
           headers={currentSheet.headers}
@@ -814,7 +856,7 @@ export default function AdminExportPage() {
           className="text-sm mt-1"
           style={{ color: "#BDBDBD", fontFamily: "var(--font-poppins)" }}
         >
-          Rekap diambil langsung dari database per tahap: audisi, karantina, grand final, lalu nilai akhir gabungan.
+          Rekap diambil langsung dari database per tahap dan nilai akhir.
         </p>
       </div>
 
@@ -830,14 +872,14 @@ export default function AdminExportPage() {
           {
             label: "Sheet Workbook",
             value: workbookSheets.length,
-            sub: "AUDISI, KARANTINA, GRAND FINAL, NILAI AKHIR",
+            sub: workbookSheets.map((sheet) => sheet.name).join(", "),
             icon: <FileSpreadsheet size={18} />,
             color: "#60a5fa",
           },
           {
             label: "Mode Gabungan",
-            value: "30/70",
-            sub: "Karantina 30% + Grand Final 70%",
+            value: recap?.meta.formula_version === "direct_v1" ? "Per Edisi" : "30/70",
+            sub: recap?.meta.formula_version === "direct_v1" ? "Bobot mengikuti konfigurasi penilaian" : "Karantina 30% + Grand Final 70%",
             icon: <Sigma size={18} />,
             color: "#f59e0b",
           },
@@ -908,6 +950,7 @@ export default function AdminExportPage() {
         </div>
 
         <div className="grid grid-cols-2 gap-4 sm:flex sm:flex-wrap sm:items-end">
+          <div className="col-span-2 sm:col-auto"><label htmlFor="export-edition" className="block text-xs mb-2" style={{color: "#D4AF37", fontFamily: "var(--font-poppins)", fontWeight: 600}}>Edisi Lomba</label><select id="export-edition" value={selectedEditionId ?? ""} onChange={(event) => { setSelectedEditionId(Number(event.target.value)); setRecap(null); }} className="w-full px-3 py-2 rounded-xl text-xs sm:w-auto assessment-focus" style={{background: "#141414", border: "1px solid rgba(212,175,55,0.25)", color: "#F5E6C8", fontFamily: "var(--font-poppins)"}}><option value="" disabled>Pilih edisi</option>{editions.map((item) => <option key={item.id} value={item.id}>{item.year} — {item.name}</option>)}</select></div>
           <div className="min-w-0">
             <label
               className="block text-xs mb-2"
@@ -1083,8 +1126,9 @@ export default function AdminExportPage() {
                 loading ||
                 Boolean(error) ||
                 exportingPdf ||
-                tableData.length === 0 ||
-                !canExportPdf
+                (recap?.meta.formula_version === "direct_v1"
+                  ? !(workbookSheets.find((sheet) => sheet.name === sheetNameMap[selectedStage])?.rows.length)
+                  : tableData.length === 0 || !canExportPdf)
               }
             >
               {exportingPdf ? <CheckCircle size={16} /> : <FileText size={16} />}
@@ -1094,7 +1138,7 @@ export default function AdminExportPage() {
         </div>
       </GoldCard>
 
-      <GoldCard className="p-4 sm:p-6">
+      {recap?.meta.formula_version === "direct_v1" ? <GoldCard className="p-4 sm:p-6"><h3 className="assessment-section-title mb-3">Preview: Rekap {stageLabels[selectedStage]}</h3><div className="overflow-x-auto"><table className="assessment-table w-full text-xs"><thead><tr>{(workbookSheets.find((sheet) => sheet.name === sheetNameMap[selectedStage])?.headers ?? []).map((header, index) => <th key={`${header}-${index}`} className="p-2 text-left border-b border-zinc-700">{header}</th>)}</tr></thead><tbody>{(workbookSheets.find((sheet) => sheet.name === sheetNameMap[selectedStage])?.rows ?? []).map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column} className="p-2 border-b border-zinc-800">{cell}</td>)}</tr>)}</tbody></table></div></GoldCard> : <GoldCard className="p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h3
             className="text-sm font-bold"
@@ -1293,7 +1337,7 @@ export default function AdminExportPage() {
             </table>
           </div>
         )}
-      </GoldCard>
+      </GoldCard>}
     </div>
   );
 }

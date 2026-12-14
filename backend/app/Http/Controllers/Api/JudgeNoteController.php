@@ -113,6 +113,10 @@ class JudgeNoteController extends Controller
         $payload = $validator->validated();
         $edition = $request->filled('edition_id') ? CompetitionEdition::query()->find((int) $request->input('edition_id')) : CompetitionEdition::active();
         if (! $edition) return response()->json(['message' => 'Edisi lomba aktif tidak ditemukan.'], 422);
+        if ($edition->assessment_formula === \App\Services\Assessment\AssessmentRules::FORMULA && $payload['stage'] !== 'Technical Meeting') {
+            $note = app(\App\Services\Assessment\AssessmentSubmission::class)->note($edition->id, $authUser, $request->all());
+            return response()->json(['message' => 'Catatan berhasil disimpan.', 'data' => $this->toPayload($note->load('author:id,name,judge_avatar'))], 201);
+        }
 
         $defaultAuthorRole = match ($authUser->role) {
             'judge' => 'judge',

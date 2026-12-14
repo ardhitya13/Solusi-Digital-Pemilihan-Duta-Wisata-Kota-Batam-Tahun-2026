@@ -35,8 +35,8 @@ export const createEdition = (token: string, body: { year: number; name?: string
 export const updateEdition = (token: string, id: number, body: Partial<CompetitionEdition>) =>
   apiRequest<{ message: string; data: CompetitionEdition }>(`/super-admin/competition-editions/${id}`, { method: "PATCH", token, body });
 
-export const deleteEdition = (token: string, id: number) =>
-  apiRequest<{ message: string }>(`/super-admin/competition-editions/${id}`, { method: "DELETE", token });
+export const deleteEdition = (token: string, id: number, confirmation: string) =>
+  apiRequest<{ message: string }>(`/super-admin/competition-editions/${id}`, { method: "DELETE", token, body: { confirmation } });
 
 export type EditionRegistrationRow = {
   id: number; user_id: number; name: string; email: string; gender?: "Encik" | "Puan" | null;

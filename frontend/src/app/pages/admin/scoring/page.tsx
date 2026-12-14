@@ -65,6 +65,12 @@ import {
 import { getReadableApiError } from "../../../../lib/api";
 import { fetchInternalUsers } from "../../../../lib/user-management-api";
 import { resolveApiAssetUrl } from "../../../../lib/api";
+import { apiRequest } from "../../../../lib/api";
+import type { AssessmentConfiguration } from "../../../../lib/assessment-config-api";
+import DirectAdminScoring from "./DirectAdminScoring";
+import { fetchEditions, type CompetitionEdition } from "../../../../lib/competition-edition-api";
+import GoldCard from "../../../../components/dashboard/GoldCard";
+import { fetchJudgeScoreRecap, type JudgeScoreRecapItem } from "../../../../lib/judge-score-recap-api";
 
 type GenderFilter = "Semua" | "Encik" | "Puan";
 type RankedParticipant = Participant & { score: number };
@@ -328,6 +334,54 @@ const dedupeByParticipantId = <T extends { id: string }>(items: T[]): T[] => {
 };
 
 export default function AdminScoresPage() {
+  const [editions, setEditions] = useState<CompetitionEdition[]>([]);
+  const [selectedEditionId, setSelectedEditionId] = useState<number | null>(null);
+  const [activeEditionId, setActiveEditionId] = useState<number | null>(null);
+  const [direct, setDirect] = useState<{editionId: number; config: AssessmentConfiguration} | null>(null);
+  const [formulaState, setFormulaState] = useState<"loading" | "legacy" | "direct" | "error" | "empty">("loading");
+  useEffect(() => {
+    const token = getParticipantAuthSession()?.token;
+    if (!token) { Promise.resolve().then(() => setFormulaState("error")); return; }
+    let live = true;
+    fetchEditions(token).then(({data}) => { if (!live) return; setEditions(data); const active = data.find((item) => item.is_active)?.id ?? null; setActiveEditionId(active); setSelectedEditionId(active); if (active === null) setFormulaState("empty"); })
+      .catch(() => { if (live) setFormulaState("error"); });
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    if (selectedEditionId === null) return;
+    const token = getParticipantAuthSession()?.token;
+    if (!token) return;
+    let live = true;
+    apiRequest<{data: AssessmentConfiguration}>(`/super-admin/assessment/editions/${selectedEditionId}`, {token})
+      .then(({data}) => { if (!live) return; setDirect(data.formula_version === "direct_v1" ? {editionId: selectedEditionId, config: data} : null); setFormulaState(data.formula_version === "direct_v1" ? "direct" : "legacy"); })
+      .catch(() => { if (live) setFormulaState("error"); });
+    return () => { live = false; };
+  }, [selectedEditionId]);
+  return <div className="space-y-5"><div className="text-white"><label htmlFor="scoring-edition" className="assessment-field-label">Edisi Lomba</label><select id="scoring-edition" value={selectedEditionId ?? ""} onChange={(event) => { setFormulaState("loading"); setDirect(null); setSelectedEditionId(Number(event.target.value)); }} className="assessment-control"><option value="" disabled>Pilih edisi</option>{editions.map((item) => <option key={item.id} value={item.id}>{item.year} — {item.name}</option>)}</select></div>
+    {formulaState === "loading" && <p className="p-4 text-white">Memuat Tahapan & Nilai...</p>}
+    {formulaState === "empty" && <p className="p-4 text-white">Belum ada edisi aktif. Pilih edisi untuk membaca histori.</p>}
+    {formulaState === "error" && <p className="p-4 text-red-400" role="alert">Konfigurasi edisi gagal dimuat.</p>}
+    {formulaState === "direct" && direct && <><DirectAdminScoring key={direct.editionId} editionId={direct.editionId} config={direct.config} readOnly={direct.editionId !== activeEditionId} />{direct.editionId === activeEditionId && <div className="mt-8"><LegacyAdminScoresPage selectionOnly /></div>}</>}
+    {formulaState === "legacy" && selectedEditionId === activeEditionId && <LegacyAdminScoresPage />}
+    {formulaState === "legacy" && selectedEditionId !== activeEditionId && selectedEditionId !== null && <HistoricalLegacyRecap editionId={selectedEditionId} />}
+  </div>;
+}
+
+function HistoricalLegacyRecap({editionId}: {editionId: number}) {
+  const [rows, setRows] = useState<JudgeScoreRecapItem[]>([]);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const token = getParticipantAuthSession()?.token;
+    if (!token) return;
+    let live = true;
+    fetchJudgeScoreRecap(token, {editionId, force: true}).then(({data}) => { if (live) setRows(data); })
+      .catch((reason) => { if (live) setError(getReadableApiError(reason)); });
+    return () => { live = false; };
+  }, [editionId]);
+  return <GoldCard><h1 className="assessment-section-title text-xl">Rekap Histori Legacy</h1><p className="text-sm text-gray-400">Nilai lama dibaca melalui jalur legacy tanpa konversi formula.</p>{error && <p role="alert" className="text-red-400">{error}</p>}<div className="overflow-x-auto mt-4"><table className="assessment-table w-full text-sm text-white"><thead><tr className="border-b border-zinc-700 text-left"><th className="p-2">Peserta</th><th className="p-2">Audisi</th><th className="p-2">Pra Karantina</th><th className="p-2">Karantina</th><th className="p-2">Grand Final</th><th className="p-2">Nilai Akhir</th></tr></thead><tbody>{rows.map((row) => <tr key={row.participant_id} className="border-b border-zinc-800"><td className="p-2">{row.participant_name}</td><td className="p-2">{row.audition_average}</td><td className="p-2">{row.pre_camp_average}</td><td className="p-2">{row.camp_average}</td><td className="p-2">{row.grand_final_average}</td><td className="p-2">{row.final_score}</td></tr>)}</tbody></table>{!rows.length && !error && <p className="p-3 text-gray-400">Belum ada rekap pada edisi ini.</p>}</div></GoldCard>;
+}
+
+function LegacyAdminScoresPage({selectionOnly = false}: {selectionOnly?: boolean}) {
   // Pusat state dan logic utama halaman scoring admin.
   const { participantList, setParticipantList, judgeList, scoreList, setScoreList, voteCandidateList, user } =
     useApp();
@@ -422,7 +476,7 @@ export default function AdminScoresPage() {
   }, [setScoreList, token]);
 
   useEffect(() => {
-    if (!token || activeStage !== "Audition") return;
+    if (!token || activeStage !== "Audition" || selectionOnly) return;
 
     let disposed = false;
     const loadTop20Preview = async () => {
@@ -448,7 +502,7 @@ export default function AdminScoresPage() {
     return () => {
       disposed = true;
     };
-  }, [activeStage, token]);
+  }, [activeStage, token, selectionOnly]);
 
   useEffect(() => {
     if (!token) return;
@@ -1293,14 +1347,13 @@ export default function AdminScoresPage() {
             fontWeight: 700,
           }}
         >
-          Tahapan & Nilai
+          {selectionOnly ? "Progress Checklist Seleksi" : "Tahapan & Nilai"}
         </h1>
         <p
           className="text-sm mt-1"
           style={{ color: "#BDBDBD", fontFamily: "var(--font-poppins)" }}
         >
-          Rekap progres peserta dari technical meeting sampai grand final,
-          lengkap dengan catatan per tahap.
+          {selectionOnly ? "Checklist seleksi existing tetap dapat dikelola terpisah dari rekap penilaian." : "Rekap progres peserta dari technical meeting sampai grand final, lengkap dengan catatan per tahap."}
         </p>
         {syncMessage ? (
           <p
@@ -1321,7 +1374,7 @@ export default function AdminScoresPage() {
         stageOptions={stageOptions}
       />
 
-      {activeStage === "Audition" ? (
+      {!selectionOnly && activeStage === "Audition" ? (
         <div
           className="mb-6 rounded-2xl p-4"
           style={{
@@ -1449,7 +1502,7 @@ export default function AdminScoresPage() {
       ) : null}
 
       {/* Kartu statistik ini aman dipindah ke komponen karena hanya butuh data siap pakai. */}
-      <ScoringStatsCards
+      {!selectionOnly && <><ScoringStatsCards
         participantsCount={participants.length}
         stageLabel={getAdminScoreStageLabel(activeStage)}
         submittedParticipantsCount={submittedParticipantsCount}
@@ -1472,9 +1525,9 @@ export default function AdminScoresPage() {
         averageStageScore={averageStageScore}
         selectedParticipantId={selectedParticipantId}
         onSelectParticipant={setSelectedParticipantId}
-      />
+      /></>}
 
-      <div className="grid xl:grid-cols-[minmax(0,2fr)_380px] gap-6 mb-6">
+      <div className={selectionOnly ? "mb-6" : "grid xl:grid-cols-[minmax(0,2fr)_380px] gap-6 mb-6"}>
         {/* Tabel progres sengaja dipisah ke komponen karena ini blok UI terbesar di halaman. */}
         <ProgressChecklistSection
           activeStage={activeStage}
@@ -1493,7 +1546,7 @@ export default function AdminScoresPage() {
         />
 
         {/* Panel kanan ini berisi dua mode: daftar juri atau detail catatan peserta terpilih. */}
-        <ScoringSidePanel
+        {!selectionOnly && <ScoringSidePanel
           activeStage={activeStage}
           selectedParticipant={selectedParticipant}
           judgesForStage={judgesForStage}
@@ -1528,10 +1581,10 @@ export default function AdminScoresPage() {
           }}
           onSaveNote={handleSaveNote}
           onNoteDraftChange={(updater) => setNoteDraft((prev) => updater(prev))}
-        />
+        />}
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-6">
+      {!selectionOnly && <div className="grid lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <StageRankingCard
             stageLabel={getAdminScoreStageLabel(activeStage)}
@@ -1547,7 +1600,7 @@ export default function AdminScoresPage() {
             isScoreStage={isScoreStage(activeStage)}
           />
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

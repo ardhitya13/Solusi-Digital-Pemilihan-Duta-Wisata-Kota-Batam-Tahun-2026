@@ -22,6 +22,8 @@ export type RecapStageJudge = {
 };
 
 export type JudgeScoreRecapItem = {
+  stages?: Record<string, { mode?: string | null; complete: boolean; average: string | null; judge_scores?: Array<string | null>; criteria_average?: Record<string, string | null>; notes?: Array<{author: string; content: string}> }>;
+  final_complete?: boolean;
   participant_id: string;
   participant_number: string;
   participant_name: string;
@@ -58,6 +60,9 @@ export type JudgeScoreRecapItem = {
 export type JudgeScoreRecapResponse = {
   message: string;
   meta: {
+    formula_version?: "legacy" | "direct_v1";
+    edition_year?: number;
+    criteria?: Record<string, Array<{ criterion_key: string; criterion_name: string; criterion_weight: string; sort_order: number }>>;
     weights: {
       camp: number;
       grand_final: number;
@@ -119,12 +124,13 @@ function isFresh(ts: number, maxAgeMs: number) {
  */
 export function fetchJudgeScoreRecap(
   token: string,
-  params?: { gender?: "Encik" | "Puan"; force?: boolean; maxAgeMs?: number }
+  params?: { gender?: "Encik" | "Puan"; editionId?: number; force?: boolean; maxAgeMs?: number }
 ) {
   const query = new URLSearchParams();
   if (params?.gender) query.set("gender", params.gender);
+  if (params?.editionId) query.set("edition_id", String(params.editionId));
   const suffix = query.size > 0 ? `?${query.toString()}` : "";
-  const cacheKey = `${token}:${params?.gender ?? "all"}`;
+  const cacheKey = `${token}:${params?.editionId ?? "active"}:${params?.gender ?? "all"}`;
   const maxAgeMs = params?.maxAgeMs ?? DEFAULT_RECAP_CACHE_MAX_AGE_MS;
 
   if (!params?.force) {

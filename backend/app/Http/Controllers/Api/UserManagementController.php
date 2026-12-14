@@ -11,6 +11,7 @@ use App\Models\ParticipantRegistration;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -437,6 +438,7 @@ class UserManagementController extends Controller
 
     public function destroy(Request $request, int $id): JsonResponse
     {
+        return DB::transaction(function () use ($request, $id): JsonResponse {
         $authUser = $request->attributes->get('auth_user');
         $requesterRole = $authUser->role ?? null;
         $allowedRoles = $this->allowedRolesFor($requesterRole);
@@ -444,6 +446,7 @@ class UserManagementController extends Controller
         /** @var User|null $target */
         $target = User::query()
             ->whereIn('role', $allowedRoles)
+            ->lockForUpdate()
             ->find($id);
 
         if (! $target) {
@@ -459,11 +462,15 @@ class UserManagementController extends Controller
             ], 422);
         }
 
+        if (app(\App\Services\Assessment\AssessmentHistory::class)->userHasHistoryOrAssignment($id)) {
+            return response()->json(['message' => 'Akun memiliki histori atau penugasan penilaian dan tidak dapat dihapus. Gunakan nonaktifkan akun untuk mempertahankan data.'], 409);
+        }
         $target->delete();
 
         return response()->json([
             'message' => 'User internal berhasil dihapus.',
         ]);
+        });
     }
 
     public function updateParticipantSelectionStatus(Request $request, int $id): JsonResponse

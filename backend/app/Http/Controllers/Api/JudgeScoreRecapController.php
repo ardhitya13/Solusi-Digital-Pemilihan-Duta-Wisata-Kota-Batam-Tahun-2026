@@ -175,6 +175,12 @@ class JudgeScoreRecapController extends Controller
         $payload = $validator->validated();
         $edition = $request->filled('edition_id') ? CompetitionEdition::query()->find((int) $request->query('edition_id')) : CompetitionEdition::active();
         if (! $edition) return response()->json(['message' => 'Edisi lomba tidak ditemukan.'], 404);
+        if ($edition->assessment_formula === \App\Services\Assessment\AssessmentRules::FORMULA) {
+            $recap = app(\App\Services\Assessment\AssessmentRecap::class)->build($edition);
+            $rows = collect($recap['data']);
+            if (isset($payload['gender'])) $rows = $rows->where('gender', $payload['gender'])->values();
+            return response()->json(['message' => 'Rekap nilai juri berhasil diambil.', 'meta' => $recap['meta'], 'data' => $rows, 'total' => $rows->count()]);
+        }
 
         $participantQuery = User::query()
             ->where('role', 'participant')
